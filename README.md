@@ -36,6 +36,8 @@ flowchart LR
 | `report/` | Final report (PDF) | M4 compiles |
 | `slides/` | Presentation slides | M4 compiles |
 
+The reasons behind this setup, and what is still open to change, are in [handoff.md](handoff.md).
+
 ## Setup
 
 Requires Node.js 22.9 or later and Python 3.
