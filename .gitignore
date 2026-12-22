@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node-RED
+node_modules/
+node-red/settings.js
+node-red/*_cred.json
+node-red/.config*
+node-red/.sessions.json
+node-red/lib/
+*.backup
+
+# SQLite data
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Secrets, editor and OS files
+.env
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
