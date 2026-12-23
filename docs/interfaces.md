@@ -1,6 +1,6 @@
 # Interfaces
 
-Status: **draft**. HTTP is the chosen transport; the group still needs to agree the details below.
+Status: **proposed by M1 on 23 Dec 2026, waiting for M2, M3 and M4 to confirm.**
 
 ## Reading: simulator to Node-RED
 
@@ -8,22 +8,64 @@ Status: **draft**. HTTP is the chosen transport; the group still needs to agree 
 
 ```json
 {
-  "appliance": "fridge",
-  "timestamp": "2026-12-22T08:30:00Z",
-  "watts": 142.5
+  "appliance": "aircon",
+  "timestamp": "2026-12-22T12:02:00Z",
+  "watts": 1200,
+  "energy_kwh": 0.04
 }
 ```
 
-| Field | Type | Notes |
+| Field | Type | Meaning |
 | --- | --- | --- |
-| `appliance` | string | Appliance name |
-| `timestamp` | string | ISO 8601, in UTC |
-| `watts` | number | Power at that moment, 0 or more |
+| `appliance` | string | `fridge`, `aircon`, `lights`, `washing_machine` or `kettle` |
+| `timestamp` | string | When the reading was taken, in simulated time. ISO 8601, UTC |
+| `watts` | number | Power at that moment. 0 when the appliance is off |
+| `energy_kwh` | number | Energy used since this appliance's previous reading. Not a running total |
+
+The body is either one reading or a list of readings. Node-RED replies `200` if accepted and `400` if
+the data is invalid.
+
+### Timestamp
+
+- It is the time of the reading, not the time the appliance was turned on. Every appliance keeps
+  sending readings while it is off.
+- To find when an appliance was turned on, look for `watts` going from 0 to above 0.
+- Convert to Malaysia time (UTC+8) before working out peak hours, days or bills.
+
+### Energy
+
+kWh = watts / 1000 x hours. Add up `energy_kwh` to get the usage for any period. Do not work it out
+from `watts`, because an appliance can switch on or off between two readings.
+
+Example: a 1,200 W aircon is on from 20:00 to 20:05, Malaysia time.
+
+| Time | `watts` | `energy_kwh` | Meaning |
+| --- | --- | --- | --- |
+| 20:00 | 1200 | 0 | Just turned on |
+| 20:02 | 1200 | 0.04 | On for 2 minutes |
+| 20:04 | 1200 | 0.04 | On for 2 more minutes |
+| 20:06 | 0 | 0.02 | On for 1 of these 2 minutes |
+| Total | | 0.10 | 1.2 kW x 5 minutes |
+
+## Timing
+
+| Mode | Behaviour |
+| --- | --- |
+| Live | 1 real second = 1 simulated minute. Each appliance sends every 2 real seconds, which is every 2 simulated minutes |
+| Past data | 30 days, one reading per appliance every 15 simulated minutes, sent as lists once before the live demo |
+
+The speed is a setting in the simulator. Five appliances over 30 days is 14,400 past readings.
+
+## Storage
+
+One `readings` table with the four fields above, and no duplicate `appliance` + `timestamp`.
+M4 owns the final schema in `database/`.
 
 ## Still to agree
 
-- [ ] Endpoint path and response codes
-- [ ] How often the simulator sends readings
-- [ ] SQLite schema (`database/`)
-- [ ] How Node-RED calls the analysis module, and the format of its results
-- [ ] Alert thresholds and the electricity tariff
+- [ ] M2, M3 and M4 confirm everything above
+- [ ] Electricity tariff (M3)
+- [ ] Billing period (M3, M4)
+- [ ] Analysis module: language, and how Node-RED calls it (M3, M2)
+- [ ] Format of the analysis results (M3, M4)
+- [ ] Alert rules (M2)

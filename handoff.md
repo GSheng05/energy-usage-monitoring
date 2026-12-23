@@ -1,6 +1,6 @@
 # Handoff: project skeleton
 
-Why the repo is set up the way it is, and what can still change. Last updated 22 Dec 2026.
+Why the repo is set up the way it is, and what can still change. Last updated 23 Dec 2026.
 
 **Current state:** structure only. No module code is written yet, and `node-red/flows.json` is empty.
 Node-RED was test-started with the dashboard and SQLite nodes loaded (Windows, Node.js 22.14).
@@ -43,12 +43,19 @@ Node-RED was test-started with the dashboard and SQLite nodes loaded (Windows, N
 
 ### 4. Reading format and endpoint
 
-- **Status:** Draft
-- **Why:** `appliance`, `timestamp` and `watts` come from the plan. JSON is easy to use in both Python
-  and JavaScript. UTC timestamps in ISO 8601 avoid time zone mix-ups and sort correctly as text.
-  `POST /readings` is a placeholder name.
-- **Watch out:** convert to local time before working out peak hours.
-- **Changes:** _none yet_
+- **Status:** Draft (proposed by M1; M2, M3 and M4 to confirm)
+- **What:** `appliance`, `timestamp`, `watts` and `energy_kwh`, sent to `POST /readings` as one reading
+  or a list. Details are in [docs/interfaces.md](docs/interfaces.md).
+- **Why `energy_kwh`:** bills charge for energy, not power. Sending the energy used since the previous
+  reading makes a bill a simple sum, counts short spikes such as a kettle, and stays correct if the
+  time between readings changes.
+- **Why `timestamp` is the reading time:** with turn-on time, the energy is unknown until the appliance
+  turns off, so nothing could update live. The turn-on time can still be found from `watts`.
+- **Why JSON and UTC:** JSON is easy to use in both Python and JavaScript. UTC timestamps in ISO 8601
+  avoid time zone mix-ups and sort correctly as text.
+- **Trade-off:** a lost reading loses its energy from the bill.
+- **Watch out:** convert to Malaysia time before working out peak hours or bills.
+- **Changes:** 23 Dec 2026: added `energy_kwh`, defined `timestamp`, and allowed lists.
 
 ### 5. Analysis module in Python
 
@@ -90,16 +97,34 @@ Node-RED was test-started with the dashboard and SQLite nodes loaded (Windows, N
   what, which supports the task delegation marks.
 - **Changes:** _none yet_
 
+### 10. Simulated time and past data
+
+- **Status:** Draft (proposed by M1; M2, M3 and M4 to confirm)
+- **What:** 1 real second = 1 simulated minute, plus 30 days of past data loaded before the demo.
+- **Why:** in real time, a 10-minute demo would show 10 minutes of usage. At this speed it shows 10
+  hours. A monthly bill needs a month of data, which would take 12 hours even at this speed, so past
+  data is generated all at once.
+- **Trade-off:** timestamps do not match the real clock, so no module should compare them with the
+  current time.
+- **Changes:** _none yet_
+
+### 11. Prices kept out of the simulator
+
+- **Status:** Draft (M3 to confirm)
+- **Why:** the simulator only reports usage, so the tariff can change without touching its code.
+- **Changes:** _none yet_
+
 ## Open questions
 
 | Question | Who decides | Answer |
 | --- | --- | --- |
-| Is `POST /readings` the final endpoint, and what does it return? | M1, M2 | |
-| How often does the simulator send readings? | M1, M2 | |
-| What is the SQLite schema? | M4, with M2 and M3 | |
+| Are the reading format, endpoint and timing confirmed? | M2, M3, M4 | M1 agrees |
+| What is the SQLite schema? | M4, with M2 and M3 | Proposed: one `readings` table |
 | Is the analysis module in Python, and how does Node-RED call it? | M3, M2 | |
 | What are the alert thresholds? | M2 | |
 | Which electricity tariff is used for cost? | M3 | |
+| What is the billing period? | M3, M4 | |
+| What format are the analysis results in? | M3, M4 | |
 
 ## Change log
 
@@ -108,4 +133,6 @@ When a decision changes, update its **Changes** line above and add a row here.
 | Date | Decision | What changed and why | By |
 | --- | --- | --- | --- |
 | 22 Dec 2026 | All | Initial skeleton | M1 |
+| 23 Dec 2026 | 4 | Added `energy_kwh` for bills, defined `timestamp` as the reading time, allowed lists | M1 |
+| 23 Dec 2026 | 10, 11 | Added simulated time, 30 days of past data, and prices kept out of the simulator | M1 |
 | | | | |
