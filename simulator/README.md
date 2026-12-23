@@ -1,4 +1,21 @@
 # Simulator (M1)
 
-Object-oriented Python: one class per appliance, sending readings to Node-RED over HTTP.
-See [the reading format](../docs/interfaces.md).
+Object-oriented Python: one class per appliance. Needs Python 3 and no extra packages.
+
+Run these from the `simulator/` folder:
+
+```
+python main.py --start 2026-12-22T19:00 --hours 4
+python -m unittest
+```
+
+| File | Contents |
+| --- | --- |
+| `reading.py` | One reading, in [the shared format](../docs/interfaces.md) |
+| `appliances.py` | The `Appliance` base class and the five appliances |
+| `household.py` | Holds the appliances and reads them together |
+| `main.py` | Prints readings to the screen |
+
+Power values and usage times are estimates, set at the top of each class.
+
+Not built yet: sending readings to Node-RED, the live speed setting, and 30 days of past data.
