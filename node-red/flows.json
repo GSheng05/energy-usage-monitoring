@@ -1,1 +1,907 @@
-[]
+[
+    {
+        "id": "m4tab1",
+        "type": "tab",
+        "label": "Energy readings",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "m4tab2",
+        "type": "tab",
+        "label": "Test data"
+    },
+    {
+        "id": "m4ui",
+        "type": "ui-base",
+        "name": "Energy UI",
+        "path": "/dashboard",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "page",
+        "navigationStyle": "default",
+        "titleBarStyle": "default"
+    },
+    {
+        "id": "m4theme",
+        "type": "ui-theme",
+        "name": "Energy theme",
+        "colors": {
+            "surface": "#ffffff",
+            "primary": "#0094ce",
+            "bgPage": "#eeeeee",
+            "groupBg": "#ffffff",
+            "groupOutline": "#cccccc"
+        },
+        "sizes": {
+            "density": "default",
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "4px",
+            "widgetGap": "12px"
+        }
+    },
+    {
+        "id": "m4page",
+        "type": "ui-page",
+        "name": "Energy Usage Monitor",
+        "ui": "m4ui",
+        "path": "/energy",
+        "icon": "flash",
+        "layout": "grid",
+        "theme": "m4theme",
+        "order": 1,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "m4g1",
+        "type": "ui-group",
+        "name": "Now",
+        "page": "m4page",
+        "width": 4,
+        "height": 1,
+        "order": 1,
+        "showTitle": true,
+        "className": "",
+        "visible": true,
+        "disabled": false,
+        "groupType": "default"
+    },
+    {
+        "id": "m4g2",
+        "type": "ui-group",
+        "name": "Usage over time",
+        "page": "m4page",
+        "width": 8,
+        "height": 1,
+        "order": 2,
+        "showTitle": true,
+        "className": "",
+        "visible": true,
+        "disabled": false,
+        "groupType": "default"
+    },
+    {
+        "id": "m4g3",
+        "type": "ui-group",
+        "name": "Today",
+        "page": "m4page",
+        "width": 6,
+        "height": 1,
+        "order": 3,
+        "showTitle": true,
+        "className": "",
+        "visible": true,
+        "disabled": false,
+        "groupType": "default"
+    },
+    {
+        "id": "m4g4",
+        "type": "ui-group",
+        "name": "Alerts",
+        "page": "m4page",
+        "width": 6,
+        "height": 1,
+        "order": 4,
+        "showTitle": true,
+        "className": "",
+        "visible": true,
+        "disabled": false,
+        "groupType": "default"
+    },
+    {
+        "id": "7f9c240bb121e2a6",
+        "type": "sqlitedb",
+        "db": "readings.db",
+        "mode": "RWC",
+        "ext": false
+    },
+    {
+        "id": "m4i1",
+        "type": "inject",
+        "z": "m4tab1",
+        "name": "1. Create table",
+        "props": [
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "CREATE TABLE IF NOT EXISTS readings (appliance TEXT NOT NULL, timestamp TEXT NOT NULL, watts REAL NOT NULL CHECK (watts >= 0), energy_kwh REAL NOT NULL CHECK (energy_kwh >= 0), PRIMARY KEY (timestamp, appliance))",
+        "x": 140,
+        "y": 80,
+        "wires": [
+            [
+                "m4s1"
+            ]
+        ]
+    },
+    {
+        "id": "m4f1",
+        "type": "function",
+        "z": "m4tab1",
+        "name": "Check reading",
+        "func": "const readings = Array.isArray(msg.payload) ? msg.payload : [msg.payload];\n\nconst isGood = r => r && typeof r.appliance === \"string\"\n    && typeof r.timestamp === \"string\" && r.timestamp.endsWith(\"Z\")\n    && Number.isFinite(r.watts) && Number.isFinite(r.energy_kwh);\n\nif (readings.length === 0 || !readings.every(isGood)) {\n    msg.statusCode = 400;\n    msg.payload = { error: \"Invalid reading\" };\n    return [null, null, msg];\n}\n\nconst isLive = readings.every(r => r.timestamp === readings[0].timestamp);\nconst live = isLive ? readings.map(r => ({ payload: r })) : null;\n\nmsg.statusCode = 200;\nmsg.payload = { status: \"accepted\" };\nreturn [live, { payload: readings }, msg];",
+        "outputs": 3,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 320,
+        "y": 160,
+        "wires": [
+            [
+                "m4d1",
+                "m4f3",
+                "m4f4"
+            ],
+            [
+                "m4f2"
+            ],
+            [
+                "c820534bbd4707f7"
+            ]
+        ]
+    },
+    {
+        "id": "m4f2",
+        "type": "function",
+        "z": "m4tab1",
+        "name": "Prepare insert",
+        "func": "msg.topic = `INSERT OR IGNORE INTO readings (appliance, timestamp, watts, energy_kwh)\nSELECT value ->> 'appliance', value ->> 'timestamp', value ->> 'watts', value ->> 'energy_kwh'\nFROM json_each($readings)`;\nmsg.payload = [JSON.stringify(msg.payload)];\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 740,
+        "y": 140,
+        "wires": [
+            [
+                "m4s1"
+            ]
+        ]
+    },
+    {
+        "id": "m4s1",
+        "type": "sqlite",
+        "z": "m4tab1",
+        "mydb": "7f9c240bb121e2a6",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "readings.db",
+        "x": 1090,
+        "y": 80,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "m4d1",
+        "type": "debug",
+        "z": "m4tab1",
+        "name": "Readings",
+        "active": true,
+        "tosidebar": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 600,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "m4i3",
+        "type": "inject",
+        "z": "m4tab1",
+        "name": "2. Show last 5 rows",
+        "props": [
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "",
+        "topic": "SELECT * FROM readings ORDER BY timestamp DESC, appliance LIMIT 5",
+        "x": 150,
+        "y": 580,
+        "wires": [
+            [
+                "m4s2"
+            ]
+        ]
+    },
+    {
+        "id": "m4s2",
+        "type": "sqlite",
+        "z": "m4tab1",
+        "mydb": "7f9c240bb121e2a6",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "readings.db",
+        "x": 370,
+        "y": 580,
+        "wires": [
+            [
+                "m4d2"
+            ]
+        ]
+    },
+    {
+        "id": "m4d2",
+        "type": "debug",
+        "z": "m4tab1",
+        "name": "Saved rows",
+        "active": true,
+        "tosidebar": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 550,
+        "y": 580,
+        "wires": []
+    },
+    {
+        "id": "m4f3",
+        "type": "function",
+        "z": "m4tab1",
+        "name": "Total watts",
+        "func": "const latest = context.get(\"latest\") || {};\nlatest[msg.payload.appliance] = msg.payload.watts;\ncontext.set(\"latest\", latest);\nmsg.payload = Object.values(latest).reduce((sum, w) => sum + w, 0);\nreturn msg;",
+        "outputs": 1,
+        "x": 610,
+        "y": 320,
+        "wires": [
+            [
+                "m4ga"
+            ]
+        ]
+    },
+    {
+        "id": "m4f4",
+        "type": "function",
+        "z": "m4tab1",
+        "name": "One line per appliance",
+        "func": "msg.topic = msg.payload.appliance;\nmsg.time = Date.parse(msg.payload.timestamp);\nmsg.payload = msg.payload.watts;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 640,
+        "y": 380,
+        "wires": [
+            [
+                "m4ch"
+            ]
+        ]
+    },
+    {
+        "id": "m4ga",
+        "type": "ui-gauge",
+        "z": "m4tab1",
+        "name": "Total now",
+        "group": "m4g1",
+        "order": 1,
+        "value": "payload",
+        "valueType": "msg",
+        "width": 4,
+        "height": 4,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "Total power now",
+        "alwaysShowTitle": false,
+        "units": "W",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": "0",
+                "color": "#5cd65c",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "1500",
+                "color": "#ffc800",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "3000",
+                "color": "#ea5353",
+                "text": "",
+                "textType": "label"
+            }
+        ],
+        "min": 0,
+        "max": "4000",
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 900,
+        "y": 320,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "m4ch",
+        "type": "ui-chart",
+        "z": "m4tab1",
+        "group": "m4g2",
+        "name": "Watts chart",
+        "label": "Watts by appliance",
+        "order": 1,
+        "chartType": "line",
+        "category": "topic",
+        "categoryType": "msg",
+        "xAxisLabel": "",
+        "xAxisProperty": "time",
+        "xAxisPropertyType": "msg",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "Watts",
+        "yAxisProperty": "payload",
+        "yAxisPropertyType": "msg",
+        "ymin": "0",
+        "ymax": "",
+        "bins": 10,
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "circle",
+        "pointRadius": 3,
+        "showLegend": true,
+        "removeOlder": "0",
+        "removeOlderUnit": "60",
+        "removeOlderPoints": "180",
+        "colors": [
+            "#0095ff",
+            "#ff7f0e",
+            "#2ca02c",
+            "#a347e1",
+            "#d62728",
+            "#ff9896",
+            "#9467bd",
+            "#c5b0d5",
+            "#ff0000"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": 8,
+        "height": 6,
+        "className": "",
+        "interpolation": "linear",
+        "x": 910,
+        "y": 380,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "m4i4",
+        "type": "inject",
+        "z": "m4tab1",
+        "name": "3. Update kWh",
+        "props": [
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "2",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 3,
+        "topic": "SELECT strftime('%d/%m/%Y %H:%M', MAX(timestamp), '+8 hours') AS time, SUM(energy_kwh) AS kwh FROM readings WHERE date(timestamp, '+8 hours') = (SELECT date(MAX(timestamp), '+8 hours') FROM readings)",
+        "x": 140,
+        "y": 700,
+        "wires": [
+            [
+                "m4s3"
+            ]
+        ]
+    },
+    {
+        "id": "m4s3",
+        "type": "sqlite",
+        "z": "m4tab1",
+        "mydb": "7f9c240bb121e2a6",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "readings.db",
+        "x": 340,
+        "y": 700,
+        "wires": [
+            [
+                "m4f5"
+            ]
+        ]
+    },
+    {
+        "id": "m4f5",
+        "type": "function",
+        "z": "m4tab1",
+        "name": "Format kWh",
+        "func": "const row = msg.payload[0];\nreturn [\n    { payload: (row.kwh || 0).toFixed(3) + \" kWh\" },\n    { payload: row.time || \"No readings yet\" }\n];",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 510,
+        "y": 700,
+        "wires": [
+            [
+                "m4t1"
+            ],
+            [
+                "f0fdcd5fded31569"
+            ]
+        ]
+    },
+    {
+        "id": "m4t1",
+        "type": "ui-text",
+        "z": "m4tab1",
+        "group": "m4g3",
+        "order": 1,
+        "width": 6,
+        "height": 1,
+        "name": "Energy used",
+        "label": "Energy used",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "x": 730,
+        "y": 640,
+        "wires": []
+    },
+    {
+        "id": "m4f6",
+        "type": "function",
+        "z": "m4tab1",
+        "name": "Split analysis",
+        "func": "const a = msg.payload;\nreturn [\n    { payload: \"RM \" + Number(a.cost).toFixed(2) },\n    { payload: a.peakHour },\n    { payload: a.tip }\n];",
+        "outputs": 3,
+        "x": 380,
+        "y": 780,
+        "wires": [
+            [
+                "m4t2"
+            ],
+            [
+                "m4t3"
+            ],
+            [
+                "m4t4"
+            ]
+        ]
+    },
+    {
+        "id": "m4t2",
+        "type": "ui-text",
+        "z": "m4tab1",
+        "group": "m4g3",
+        "order": 2,
+        "width": 6,
+        "height": 1,
+        "name": "Cost (sample)",
+        "label": "Cost (sample)",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "x": 590,
+        "y": 760,
+        "wires": []
+    },
+    {
+        "id": "m4t3",
+        "type": "ui-text",
+        "z": "m4tab1",
+        "group": "m4g3",
+        "order": 3,
+        "width": 6,
+        "height": 1,
+        "name": "Peak hour (sample)",
+        "label": "Peak hour (sample)",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "x": 600,
+        "y": 800,
+        "wires": []
+    },
+    {
+        "id": "m4t4",
+        "type": "ui-text",
+        "z": "m4tab1",
+        "group": "m4g3",
+        "order": 4,
+        "width": 6,
+        "height": 1,
+        "name": "Tip (sample)",
+        "label": "Tip (sample)",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "x": 590,
+        "y": 840,
+        "wires": []
+    },
+    {
+        "id": "m4f7",
+        "type": "function",
+        "z": "m4tab1",
+        "name": "Read alert",
+        "func": "msg.payload = msg.payload.message;\nreturn msg;",
+        "outputs": 1,
+        "x": 370,
+        "y": 900,
+        "wires": [
+            [
+                "m4t5"
+            ]
+        ]
+    },
+    {
+        "id": "m4t5",
+        "type": "ui-text",
+        "z": "m4tab1",
+        "group": "m4g4",
+        "order": 1,
+        "width": 6,
+        "height": 1,
+        "name": "Latest (sample)",
+        "label": "Latest (sample)",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "x": 590,
+        "y": 900,
+        "wires": []
+    },
+    {
+        "id": "a3a3109b6ca0def8",
+        "type": "http in",
+        "z": "m4tab1",
+        "name": "",
+        "url": "/readings",
+        "method": "post",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 120,
+        "y": 160,
+        "wires": [
+            [
+                "m4f1"
+            ]
+        ]
+    },
+    {
+        "id": "c820534bbd4707f7",
+        "type": "http response",
+        "z": "m4tab1",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 550,
+        "y": 440,
+        "wires": []
+    },
+    {
+        "id": "f0fdcd5fded31569",
+        "type": "ui-text",
+        "z": "m4tab1",
+        "group": "m4g3",
+        "order": 0,
+        "width": 0,
+        "height": 0,
+        "name": "",
+        "label": "Simulated time",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 740,
+        "y": 700,
+        "wires": []
+    },
+    {
+        "id": "5d02b22744214542",
+        "type": "link in",
+        "z": "m4tab1",
+        "name": "Analysis in",
+        "links": [
+            "d36ca965c593676d"
+        ],
+        "x": 165,
+        "y": 780,
+        "wires": [
+            [
+                "m4f6"
+            ]
+        ]
+    },
+    {
+        "id": "451bccda07160538",
+        "type": "link in",
+        "z": "m4tab1",
+        "name": "Alerts in",
+        "links": [
+            "4e560e273e555010"
+        ],
+        "x": 165,
+        "y": 900,
+        "wires": [
+            [
+                "m4f7"
+            ]
+        ]
+    },
+    {
+        "id": "m4i7",
+        "type": "inject",
+        "z": "m4tab2",
+        "name": "Every 2 s",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "2",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 2,
+        "topic": "SELECT MAX(timestamp) AS newest FROM readings",
+        "payload": "",
+        "payloadType": "date",
+        "x": 150,
+        "y": 180,
+        "wires": [
+            [
+                "2bbd5db2ff62ac3e"
+            ]
+        ]
+    },
+    {
+        "id": "m4f8",
+        "type": "function",
+        "z": "m4tab2",
+        "name": "Fake readings",
+        "func": "// 2 real seconds = 2 simulated minutes.\nconst newest = msg.payload[0].newest;\nconst start = newest ? Date.parse(newest) : Math.floor(Date.now() / 60000) * 60000;\nconst timestamp = new Date(start + 2 * 60000).toISOString().slice(0, 19) + \"Z\";\n\nconst usual = { aircon: 1200, fridge: 150, lights: 80 };\nmsg.payload = Object.keys(usual).map(appliance => {\n    const watts = Math.round(usual[appliance] * (0.8 + Math.random() * 0.4));\n    return {\n        appliance,\n        timestamp,\n        watts,\n        energy_kwh: Number((watts / 1000 * 2 / 60).toFixed(6))\n    };\n});\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 510,
+        "y": 180,
+        "wires": [
+            [
+                "729f2a415f4af750"
+            ]
+        ]
+    },
+    {
+        "id": "m4i8",
+        "type": "inject",
+        "z": "m4tab2",
+        "name": "Sample analysis",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "payload": "{\"cost\":0.75,\"peakHour\":\"21:00\",\"tip\":\"Turn off the TV when nobody is watching\"}",
+        "payloadType": "json",
+        "x": 360,
+        "y": 260,
+        "wires": [
+            [
+                "d36ca965c593676d"
+            ]
+        ]
+    },
+    {
+        "id": "m4i9",
+        "type": "inject",
+        "z": "m4tab2",
+        "name": "Sample alert",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "payload": "{\"message\":\"Aircon is above 1400 W\"}",
+        "payloadType": "json",
+        "x": 370,
+        "y": 340,
+        "wires": [
+            [
+                "4e560e273e555010"
+            ]
+        ]
+    },
+    {
+        "id": "729f2a415f4af750",
+        "type": "http request",
+        "z": "m4tab2",
+        "name": "",
+        "method": "POST",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "http://localhost:1880/readings",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 710,
+        "y": 180,
+        "wires": [
+            [
+                "69bb5cb2f6ca27a3"
+            ]
+        ]
+    },
+    {
+        "id": "69bb5cb2f6ca27a3",
+        "type": "debug",
+        "z": "m4tab2",
+        "name": "debug 1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 900,
+        "y": 180,
+        "wires": []
+    },
+    {
+        "id": "2bbd5db2ff62ac3e",
+        "type": "sqlite",
+        "z": "m4tab2",
+        "mydb": "7f9c240bb121e2a6",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "",
+        "x": 330,
+        "y": 180,
+        "wires": [
+            [
+                "m4f8"
+            ]
+        ]
+    },
+    {
+        "id": "d36ca965c593676d",
+        "type": "link out",
+        "z": "m4tab2",
+        "name": "",
+        "mode": "link",
+        "links": [
+            "5d02b22744214542"
+        ],
+        "x": 515,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "4e560e273e555010",
+        "type": "link out",
+        "z": "m4tab2",
+        "name": "link out 1",
+        "mode": "link",
+        "links": [
+            "451bccda07160538"
+        ],
+        "x": 565,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "b045f31162e45317",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "@flowfuse/node-red-dashboard": "1.41.0",
+            "node-red-node-sqlite": "3.0.0"
+        }
+    }
+]
