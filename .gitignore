@@ -27,3 +27,16 @@ node-red/lib/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Testing artifacts
+coverage/
+test-results/
+.pytest_cache/
+
+# Local environment configuration
+.env.*
+!.env.example
