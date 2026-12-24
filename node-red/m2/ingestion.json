@@ -1,0 +1,97 @@
+[
+    {
+        "id": "m2tab_ingestion",
+        "type": "tab",
+        "label": "M2 - Ingestion",
+        "disabled": false,
+        "info": "M2 HTTP ingestion and atomic input validation flow for POST /readings.\nEmits one clean validated batch message per accepted request via 'Validated readings out'."
+    },
+    {
+        "id": "m2_ing_http_in",
+        "type": "http in",
+        "z": "m2tab_ingestion",
+        "name": "POST /readings",
+        "url": "/readings",
+        "method": "post",
+        "upload": false,
+        "skipBodyParsing": true,
+        "swaggerDoc": "",
+        "x": 140,
+        "y": 160,
+        "wires": [
+            [
+                "m2_ing_parse_request"
+            ]
+        ]
+    },
+    {
+        "id": "m2_ing_parse_request",
+        "type": "function",
+        "z": "m2tab_ingestion",
+        "name": "Parse request and mode",
+        "func": "// Parse raw JSON body (skipBodyParsing=true avoids Express 500 on malformed/primitive JSON)\n// and validate the case-sensitive query parameter `mode`.\nconst MAX_BODY_BYTES = 5 * 1024 * 1024;\nconst JSON_HEADERS = { \"content-type\": \"application/json; charset=utf-8\" };\n\nfunction buildRejected(errors) {\n    return {\n        _msgid: msg._msgid,\n        req: msg.req,\n        res: msg.res,\n        statusCode: 400,\n        headers: JSON_HEADERS,\n        payload: {\n            status: \"rejected\",\n            errors: errors\n        }\n    };\n}\n\ntry {\n    const errors = [];\n    const query = (msg.req && msg.req.query && typeof msg.req.query === \"object\")\n        ? msg.req.query\n        : {};\n\n    // Validate mode parameter (omitted defaults to 'live'; repeated/empty/unknown rejected).\n    let mode = \"live\";\n    if (Object.prototype.hasOwnProperty.call(query, \"mode\")) {\n        const rawMode = query.mode;\n        if (Array.isArray(rawMode)) {\n            errors.push({ field: \"mode\", reason: \"Mode parameter must not be repeated\" });\n        } else if (typeof rawMode !== \"string\" || rawMode.length === 0) {\n            errors.push({ field: \"mode\", reason: \"Mode parameter must be 'live' or 'historical'\" });\n        } else if (rawMode !== \"live\" && rawMode !== \"historical\") {\n            errors.push({ field: \"mode\", reason: \"Unsupported mode; expected 'live' or 'historical'\" });\n        } else {\n            mode = rawMode;\n        }\n    }\n\n    // Parse raw request body into JSON object or array.\n    let parsedBody;\n    let bodyParsed = false;\n    if (Buffer.isBuffer(msg.payload) || typeof msg.payload === \"string\") {\n        const byteLen = Buffer.isBuffer(msg.payload)\n            ? msg.payload.length\n            : Buffer.byteLength(msg.payload, \"utf8\");\n        if (byteLen > MAX_BODY_BYTES) {\n            errors.push({ field: \"body\", reason: \"Request body exceeds maximum allowed size\" });\n        } else {\n            const rawText = Buffer.isBuffer(msg.payload)\n                ? msg.payload.toString(\"utf8\")\n                : msg.payload;\n            if (rawText.trim().length === 0) {\n                errors.push({ field: \"body\", reason: \"Request body is required\" });\n            } else {\n                try {\n                    parsedBody = JSON.parse(rawText);\n                    bodyParsed = true;\n                } catch (_parseErr) {\n                    errors.push({ field: \"body\", reason: \"Request body must be valid JSON\" });\n                }\n            }\n        }\n    } else if (msg.payload === undefined || msg.payload === null) {\n        errors.push({ field: \"body\", reason: \"Request body is required\" });\n    } else {\n        parsedBody = msg.payload;\n        bodyParsed = true;\n    }\n\n    if (bodyParsed && (parsedBody === null || typeof parsedBody !== \"object\")) {\n        errors.push({ field: \"body\", reason: \"Request body must be a JSON object or array\" });\n    }\n\n    if (errors.length > 0) {\n        return [null, buildRejected(errors)];\n    }\n\n    msg.m2 = {\n        mode: mode,\n        body: parsedBody\n    };\n    return [msg, null];\n} catch (_err) {\n    return [null, buildRejected([{ field: \"body\", reason: \"Unable to process request\" }])];\n}",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 160,
+        "wires": [
+            [
+                "m2_ing_validate_batch"
+            ],
+            [
+                "m2_ing_http_res"
+            ]
+        ]
+    },
+    {
+        "id": "m2_ing_validate_batch",
+        "type": "function",
+        "z": "m2tab_ingestion",
+        "name": "Validate readings and batch",
+        "func": "// Deterministic, stateless, atomic reading & batch validator.\n// Output 1: HTTP response (200 accepted or 400 rejected, retaining msg.req/msg.res).\n// Output 2: Clean downstream batch message (emitted ONLY when all records are valid).\nconst SUPPORTED_APPLIANCES = [\"fridge\", \"aircon\", \"lights\", \"washing_machine\", \"kettle\"];\nconst APPLIANCE_SET = new Set(SUPPORTED_APPLIANCES);\nconst MAX_ERRORS = 50;\nconst UTC_ISO_RE = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,9}))?Z$/;\nconst JSON_HEADERS = { \"content-type\": \"application/json; charset=utf-8\" };\n\nfunction isPlainObject(value) {\n    return value !== null && typeof value === \"object\" && !Array.isArray(value);\n}\n\n// Strict calendar-aware UTC ISO 8601 check so invalid dates like Feb 30 cannot normalise.\nfunction isValidUtcTimestamp(value) {\n    if (typeof value !== \"string\") {\n        return false;\n    }\n    const m = UTC_ISO_RE.exec(value);\n    if (!m) {\n        return false;\n    }\n    const year = Number(m[1]);\n    const month = Number(m[2]);\n    const day = Number(m[3]);\n    const hour = Number(m[4]);\n    const minute = Number(m[5]);\n    const second = Number(m[6]);\n\n    if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) {\n        return false;\n    }\n    const isLeap = (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);\n    const daysInMonth = [31, isLeap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];\n    if (day < 1 || day > daysInMonth[month - 1]) {\n        return false;\n    }\n    const dt = new Date(Date.UTC(year, month - 1, day, hour, minute, second));\n    return dt.getUTCFullYear() === year\n        && dt.getUTCMonth() === month - 1\n        && dt.getUTCDate() === day\n        && dt.getUTCHours() === hour\n        && dt.getUTCMinutes() === minute\n        && dt.getUTCSeconds() === second;\n}\n\nfunction isNonNegativeFiniteNumber(value) {\n    return typeof value === \"number\" && Number.isFinite(value) && value >= 0;\n}\n\nfunction buildHttpResponse(statusCode, payload) {\n    return {\n        _msgid: msg._msgid,\n        req: msg.req,\n        res: msg.res,\n        statusCode: statusCode,\n        headers: JSON_HEADERS,\n        payload: payload\n    };\n}\n\ntry {\n    const mode = msg.m2 && msg.m2.mode;\n    const body = msg.m2 && msg.m2.body;\n    const errors = [];\n\n    function addError(err) {\n        if (errors.length < MAX_ERRORS) {\n            errors.push(err);\n        }\n    }\n\n    function validateRecord(record, index) {\n        if (!isPlainObject(record)) {\n            addError({ index: index, field: \"record\", reason: \"Reading must be a JSON object\" });\n            return null;\n        }\n\n        const hasOwn = key => Object.prototype.hasOwnProperty.call(record, key);\n        const applianceHint = (typeof record.appliance === \"string\" && record.appliance.length > 0)\n            ? record.appliance\n            : undefined;\n        let recordValid = true;\n\n        function pushFieldError(field, reason, includeAppliance) {\n            recordValid = false;\n            const entry = { index: index };\n            if (includeAppliance && applianceHint !== undefined) {\n                entry.appliance = applianceHint;\n            }\n            entry.field = field;\n            entry.reason = reason;\n            addError(entry);\n        }\n\n        // appliance\n        if (!hasOwn(\"appliance\") || record.appliance === undefined || record.appliance === null || record.appliance === \"\") {\n            pushFieldError(\"appliance\", \"Appliance identifier is required\", false);\n        } else if (typeof record.appliance !== \"string\") {\n            pushFieldError(\"appliance\", \"Appliance identifier must be a string\", false);\n        } else if (!APPLIANCE_SET.has(record.appliance)) {\n            pushFieldError(\"appliance\", \"Unsupported appliance identifier\", true);\n        }\n\n        // timestamp\n        if (!hasOwn(\"timestamp\") || record.timestamp === undefined || record.timestamp === null || record.timestamp === \"\") {\n            pushFieldError(\"timestamp\", \"Timestamp is required\", true);\n        } else if (!isValidUtcTimestamp(record.timestamp)) {\n            pushFieldError(\"timestamp\", \"Must be a valid ISO 8601 UTC timestamp ending in Z\", true);\n        }\n\n        // watts (0 is valid; do not impose arbitrary upper limits)\n        if (!hasOwn(\"watts\") || record.watts === undefined) {\n            pushFieldError(\"watts\", \"Field is required\", true);\n        } else if (!isNonNegativeFiniteNumber(record.watts)) {\n            pushFieldError(\"watts\", \"Must be a finite non-negative number\", true);\n        }\n\n        // energy_kwh (0 watts with positive energy_kwh is valid; preserve value verbatim)\n        if (!hasOwn(\"energy_kwh\") || record.energy_kwh === undefined) {\n            pushFieldError(\"energy_kwh\", \"Field is required\", true);\n        } else if (!isNonNegativeFiniteNumber(record.energy_kwh)) {\n            pushFieldError(\"energy_kwh\", \"Must be a finite non-negative number\", true);\n        }\n\n        if (!recordValid) {\n            return null;\n        }\n\n        return {\n            appliance: record.appliance,\n            timestamp: record.timestamp,\n            watts: record.watts === 0 ? 0 : record.watts,\n            energy_kwh: record.energy_kwh === 0 ? 0 : record.energy_kwh\n        };\n    }\n\n    const validated = [];\n\n    if (mode === \"historical\") {\n        const records = isPlainObject(body) ? [body] : (Array.isArray(body) ? body : null);\n        if (!records || records.length === 0) {\n            addError({ field: \"body\", reason: \"Historical mode requires a reading object or non-empty array\" });\n        } else {\n            for (let i = 0; i < records.length; i++) {\n                const clean = validateRecord(records[i], i);\n                if (clean !== null) {\n                    validated.push(clean);\n                }\n            }\n        }\n    } else if (mode === \"live\") {\n        if (!Array.isArray(body)) {\n            addError({ field: \"body\", reason: \"Live mode requires a JSON array of five appliance readings\" });\n        } else if (body.length === 0) {\n            addError({ field: \"body\", reason: \"Live batch must not be empty\" });\n        } else {\n            if (body.length !== SUPPORTED_APPLIANCES.length) {\n                addError({\n                    field: \"batch\",\n                    reason: \"Live mode requires exactly 5 readings, one for each supported appliance\"\n                });\n            }\n\n            const seenAppliances = new Set();\n            let batchTimestamp = null;\n\n            for (let i = 0; i < body.length; i++) {\n                const raw = body[i];\n                const clean = validateRecord(raw, i);\n                if (clean !== null) {\n                    validated.push(clean);\n                }\n                if (isPlainObject(raw)) {\n                    if (typeof raw.appliance === \"string\" && APPLIANCE_SET.has(raw.appliance)) {\n                        if (seenAppliances.has(raw.appliance)) {\n                            addError({\n                                index: i,\n                                appliance: raw.appliance,\n                                field: \"appliance\",\n                                reason: \"Duplicate appliance in live batch\"\n                            });\n                        } else {\n                            seenAppliances.add(raw.appliance);\n                        }\n                    }\n                    if (isValidUtcTimestamp(raw.timestamp)) {\n                        if (batchTimestamp === null) {\n                            batchTimestamp = raw.timestamp;\n                        } else if (raw.timestamp !== batchTimestamp) {\n                            const tsErr = { index: i };\n                            if (typeof raw.appliance === \"string\" && raw.appliance.length > 0) {\n                                tsErr.appliance = raw.appliance;\n                            }\n                            tsErr.field = \"timestamp\";\n                            tsErr.reason = \"All readings in a live batch must share the same timestamp\";\n                            addError(tsErr);\n                        }\n                    }\n                }\n            }\n\n            const missing = SUPPORTED_APPLIANCES.filter(a => !seenAppliances.has(a));\n            if (missing.length > 0) {\n                addError({\n                    field: \"batch\",\n                    reason: \"Missing required live appliance(s): \" + missing.join(\", \")\n                });\n            }\n        }\n    } else {\n        addError({ field: \"mode\", reason: \"Unsupported mode; expected 'live' or 'historical'\" });\n    }\n\n    // Atomic gate: emit downstream batch ONLY if zero errors occurred across the entire request.\n    if (errors.length > 0) {\n        return [buildHttpResponse(400, { status: \"rejected\", errors: errors }), null];\n    }\n\n    const acceptedResponse = buildHttpResponse(200, {\n        status: \"accepted\",\n        count: validated.length\n    });\n\n    // Construct a fresh downstream message without HTTP req/res/headers/cookies.\n    const downstreamMsg = {\n        payload: validated,\n        mode: mode,\n        readingCount: validated.length\n    };\n\n    return [acceptedResponse, downstreamMsg];\n} catch (_err) {\n    return [\n        buildHttpResponse(400, {\n            status: \"rejected\",\n            errors: [{ field: \"body\", reason: \"Unable to validate request\" }]\n        }),\n        null\n    ];\n}",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 650,
+        "y": 140,
+        "wires": [
+            [
+                "m2_ing_http_res"
+            ],
+            [
+                "m2_ing_validated_out"
+            ]
+        ]
+    },
+    {
+        "id": "m2_ing_http_res",
+        "type": "http response",
+        "z": "m2tab_ingestion",
+        "name": "Send HTTP response",
+        "statusCode": "",
+        "headers": {
+            "content-type": "application/json; charset=utf-8"
+        },
+        "x": 940,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "m2_ing_validated_out",
+        "type": "link out",
+        "z": "m2tab_ingestion",
+        "name": "Validated readings out",
+        "mode": "link",
+        "links": [],
+        "x": 940,
+        "y": 200,
+        "wires": []
+    }
+]
