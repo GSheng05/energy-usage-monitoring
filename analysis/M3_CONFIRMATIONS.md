@@ -32,11 +32,23 @@ These conventions are implemented or documented in the repository, but the share
 
 | Confirm | Proposed decision / question |
 | --- | --- |
-| [ ] Reading format | Keep the four fields and five appliance identifiers above. |
-| [ ] Live timing | 1 real second = 1 simulated minute. Send readings every 2 simulated minutes. |
-| [ ] Historical data | Preload 30 complete simulated days, with readings every 15 simulated minutes per appliance. |
-| [ ] History-to-live transition | Start the live stream without missing or counting the same energy interval twice. Confirm how initial zero-energy readings and day boundaries are handled. |
-| [ ] Coverage | Confirm that all five appliances report regularly, including when off, so M3 can detect incomplete days. |
+| [x] Reading format | Keep the four fields and five appliance identifiers above. |
+| [x] Live timing | 1 real second = 1 simulated minute. Send readings every 2 simulated minutes. |
+| [x] Historical data | Preload 30 complete simulated days, with readings every 15 simulated minutes per appliance. |
+| [x] History-to-live transition | Start the live stream without missing or counting the same energy interval twice. Confirm how initial zero-energy readings and day boundaries are handled. |
+| [x] Coverage | Confirm that all five appliances report regularly, including when off, so M3 can detect incomplete days. |
+
+**M1 reply (Jason, 24 December 2026):**
+
+| Item | Answer |
+| --- | --- |
+| Reading format | Yes, the four fields and five appliance names. |
+| Live timing | Yes, readings every 2 simulated minutes. |
+| Historical data | Yes, 30 full days, with readings every 15 simulated minutes. |
+| History-to-live transition | Yes, no gap or double counting. The same simulator carries on from the last past reading, so only the very first reading has zero energy. For day boundaries, count each reading's energy on the Malaysia-time day of its timestamp, as proposed. A 00:00 reading therefore counts towards the new day. |
+| Coverage | Yes, all five appliances report even when off, with `watts` at 0. |
+
+Live timing, historical data and the transition are agreed but not built yet.
 
 ### M2 — Node-RED (Chun Shang)
 
@@ -161,7 +173,7 @@ Please confirm these points or suggest any changes.
 
 | Member | Confirmed / proposed changes | Date |
 | --- | --- | --- |
-| M1 — Jason | Pending | |
+| M1 — Jason | Confirmed all five items, including day boundaries | 24 December 2026 |
 | M2 — Chun Shang | Pending | |
 | M3 — Phing Hong | Pending | |
 | M4 — Doris | Pending | |
