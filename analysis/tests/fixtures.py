@@ -1,6 +1,14 @@
 """Reusable raw readings matching the simulator's JSON format."""
 
+from datetime import date, datetime, time, timedelta, timezone
 from typing import TypedDict
+
+from analysis.config import (
+    APPLIANCES,
+    HISTORICAL_INTERVAL_MINUTES,
+    LIVE_INTERVAL_MINUTES,
+    MALAYSIA_TIME,
+)
 
 
 class RawReading(TypedDict):
@@ -61,3 +69,51 @@ def mixed_interval_readings() -> list[RawReading]:
             energy_kwh=0.02,
         ),
     ]
+
+
+def make_batch(
+    moment: datetime, energy_kwh: int | float = 0
+) -> list[RawReading]:
+    """Build one five-appliance batch with any energy assigned to aircon."""
+    timestamp = moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return [
+        make_reading(
+            appliance=appliance,
+            timestamp=timestamp,
+            watts=0,
+            energy_kwh=energy_kwh if appliance == "aircon" else 0,
+        )
+        for appliance in APPLIANCES
+    ]
+
+
+def make_day_readings(
+    day: date,
+    *,
+    interval_minutes: int = HISTORICAL_INTERVAL_MINUTES,
+    first_offset_minutes: int = 0,
+    transition_minutes: int | None = None,
+    daily_energy_kwh: int | float = 8,
+) -> list[RawReading]:
+    """Create full appliance batches on a historical, live or transition day.
+
+    Place the day's energy on the aircon's first reading for an exact total.
+    The other readings represent off appliances and zero-energy intervals.
+    """
+    midnight = datetime.combine(day, time.min, tzinfo=MALAYSIA_TIME)
+    offset = first_offset_minutes
+    offsets = []
+    if transition_minutes is not None:
+        offsets.extend(
+            range(0, transition_minutes, HISTORICAL_INTERVAL_MINUTES)
+        )
+        offset = transition_minutes
+        interval_minutes = LIVE_INTERVAL_MINUTES
+    offsets.extend(range(offset, 24 * 60, interval_minutes))
+
+    readings = []
+    for index, minute in enumerate(offsets):
+        moment = midnight + timedelta(minutes=minute)
+        energy = daily_energy_kwh if index == 0 else 0
+        readings.extend(make_batch(moment, energy))
+    return readings

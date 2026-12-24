@@ -6,10 +6,11 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from functools import reduce
 from operator import add, attrgetter
-from typing import NamedTuple, TypeVar
+from typing import NamedTuple, TypeAlias, TypeVar
 
 from .config import APPLIANCES, MALAYSIA_TIME
 
+Number: TypeAlias = int | float | Decimal
 _K = TypeVar("_K", bound=Hashable)
 
 

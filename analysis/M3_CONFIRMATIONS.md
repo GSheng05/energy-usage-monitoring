@@ -1,12 +1,16 @@
 # M3 — Analysis Module: Confirmation Checklist
 
-Prepared by M3 (Phing Hong) for team review, 24 December 2026.
+Updated 25 December 2026 against [main at f3d45c7](https://github.com/GSheng05/energy-usage-monitoring/tree/f3d45c7316cab4a959e0df288df6066d157ac515).
 
-**Status:** Proposed decisions. Please confirm or suggest changes before integration. Standalone analysis development can proceed using the current interface and configurable settings.
+M1 confirmed 5 of 5 items and M4 confirmed 9 of 9. M2's seven analysis integration
+questions remain open. See the [M3 implementation plan](M3_IMPLEMENTATION_PLAN.md)
+for the next steps, including read-only SQLite tests that can start now.
 
 ## 1. Existing interface to retain
 
-- Input endpoint: `POST http://localhost:1880/readings` with one JSON reading or a list.
+- M1 sends readings to Node-RED via `POST /readings`. In M2's standalone flow, live mode
+  requires all five appliances at one timestamp. For one historical reading or a non-empty
+  historical batch, use `POST /readings?mode=historical`. M3 reads persisted rows from SQLite.
 - Reading fields:
 
   ```json
@@ -24,9 +28,10 @@ Prepared by M3 (Phing Hong) for team review, 24 December 2026.
 - Use the latest simulated timestamp as the reference time.
 - SQLite currently uses one `readings` table with the four fields above and a composite primary key on `(timestamp, appliance)`.
 
-These conventions are implemented or documented in the repository, but the shared interface is still marked as proposed.
+The shared [interfaces document](../docs/interfaces.md) now describes both request modes.
+The replies below record the agreements. Implementation status is listed separately.
 
-## 2. Items to confirm
+## 2. Decisions and open questions
 
 ### M1 — Simulator
 
@@ -48,9 +53,19 @@ These conventions are implemented or documented in the repository, but the share
 | History-to-live transition | Yes, no gap or double counting. The same simulator carries on from the last past reading, so only the very first reading has zero energy. For day boundaries, count each reading's energy on the Malaysia-time day of its timestamp, as proposed. A 00:00 reading therefore counts towards the new day. |
 | Coverage | Yes, all five appliances report even when off, with `watts` at 0. |
 
-Live timing, historical data and the transition are agreed but not built yet.
+**Implementation.** [PR #8](https://github.com/GSheng05/energy-usage-monitoring/pull/8)
+merged the simulator. M1 tested the M2 and M4 flows separately. The combined
+flow still needs testing. The default preload ends at 17:30 MYT, followed by
+five live readings at 17:32. The 00:00 interval counts towards the new day.
+
+See the [M3 handoff](handoff.md) for answers to M1's questions 5-7.
 
 ### M2 — Node-RED
+
+[PR #7](https://github.com/GSheng05/energy-usage-monitoring/pull/7) merged a standalone [intake flow](../node-red/m2/ingestion.json)
+and [tests](../node-red/tests/test_ingestion.py). It validates whole batches and emits
+accepted data via `Validated readings out`. The shared flow still needs wiring to SQLite.
+The intake change does not confirm the following analysis requests.
 
 | Confirm | Proposed decision / question |
 | --- | --- |
@@ -90,19 +105,24 @@ Live timing, historical data and the transition are agreed but not built yet.
 | Forecast widget | Yes, I will add "Estimated 30-day cost (RM)" and update `Split analysis`. Not built yet. |
 | Empty / unavailable data | Yes, show N/A for a missing peak hour or forecast. If the analysis service is down, show "Unavailable" instead of RM 0.00. M2's flow needs to pass that status to the dashboard. Not built yet. |
 
+**Implementation.** The shared flow has `Analysis in` and a three-field `Split analysis`.
+The forecast widget, fourth output and unavailable state are still pending.
+
 ### M3 — Analysis
 
-| Confirm | Proposed decision |
+| Decision | Current status |
 | --- | --- |
-| [ ] Programming paradigm | Use pure Python functions, immutable inputs, higher-order functions and function composition for the core calculations. Keep SQLite and HTTP operations separate. |
-| [ ] Tariff | Use a configurable illustrative flat rate of RM0.50/kWh for the demo, unless the team chooses a verified real tariff. This is an example rate, not an official electricity tariff. |
-| [ ] Billing / analysis time | Use the latest simulated day in Malaysia time; do not use the real system clock for consumption periods. |
-| [ ] Forecast | Use average daily energy from up to 30 complete previous simulated days to estimate the next 30 days. Confirm the minimum history requirement (proposed: 7 complete days). |
-| [ ] Saving tips | Return a single prioritised, rule-based recommendation grounded in the five supported appliances and actual consumption patterns. |
-| [ ] Validation and tests | Use Python `unittest`. Handle invalid readings, zero consumption, incomplete days, duplicate records and unavailable data. |
-| [ ] Dependencies | Use the Python standard library for the analysis core and Flask only for HTTP integration. |
+| Functional Python | Implemented in [PR #5](https://github.com/GSheng05/energy-usage-monitoring/pull/5). Keep SQLite and HTTP separate from pure functions. |
+| Billing period | Confirmed with M1 and M4. Use the latest simulated MYT day, including its midnight reading. |
+| Tariff | Configurable demo default of RM0.50/kWh in [config.py](config.py). The team has yet to settle the rate. |
+| Forecast | M4 agreed to the 30-day cost display. M3 proposes averaging up to 30 complete previous days with at least 7 complete days. |
+| Tips and peak ties | Propose one rule-based tip, a 50% high-usage threshold and the earliest tied hour. |
+| Tests and dependencies | Sessions 1 and 2 use the Python standard library and `unittest`. Flask remains proposed for HTTP only. |
 
-## 3. Proposed analysis API contract
+## 3. Analysis API contract
+
+M4 agreed to the four output fields. The endpoint, polling interval, HTTP status handling
+and exact empty response remain proposals for M2 review.
 
 ```http
 GET http://127.0.0.1:5000/analysis
@@ -130,75 +150,47 @@ Example success response with illustrative values:
 - HTTP 503: database or analysis dependency unavailable. Node-RED should show an unavailable status.
 - HTTP 500: unexpected server failure. Do not pass error payloads to the normal dashboard formatter.
 
-The endpoint and output are proposals until M2 and M4 confirm. If direct SQLite access is unsuitable, an alternative is for Node-RED to query the database and send readings to a POST analysis endpoint.
-
-## 4. Group chat message
+## 4. Integration checks by owner
 
 ### M1
 
-**What I agree with**
-
-- Keep the existing four-field reading format and the five appliance identifiers.
-- Sum `energy_kwh` directly for energy and cost calculations.
-- Store timestamps in UTC and convert to Malaysia time for analysis.
-- Keep electricity pricing in the analysis module.
-
-**What I want to confirm**
-
-- Live readings every 2 simulated minutes and 30 complete days of historical readings at 15-minute intervals.
-- No missing or duplicate energy intervals when transitioning from historical to live data.
-- All five appliances continue sending readings even when switched off.
+- **Agreed** — Keep all five appliances, including off readings, and continue from history into live data.
+- **Check with M2** — [The sender](../simulator/sender.py)
+  sets `?mode=historical` for preload and `?mode=live` for subsequent batches, including retries.
+  These match M2's intake rules. Verify both reach SQLite once per timestamp and appliance.
 
 ### M2
 
-**What I agree with**
-
-- Keep HTTP POST for receiving simulator readings in Node-RED.
-- Keep the analysis module in functional Python and real-time threshold alerts in Node-RED.
-
-**What I want to confirm**
-
-- Node-RED calls the Flask API at `GET http://127.0.0.1:5000/analysis` every 10 real seconds.
-- Route successful analysis responses to the existing `Analysis in` link.
-- Handle an unavailable API and retry on the next request.
-- Disable automatic fake readings before integrating the actual simulator.
+- **Agreed by M3** — Keep simulator ingestion separate from the Python analysis service.
+- **Please confirm** — Review the seven open items in section 2, including polling, failure
+  handling and ownership. Coordinate with M4 to keep one active `POST /readings` handler,
+  connect validated data to storage and disable automatic fake readings for the demo.
 
 ### M4
 
-**What I agree with**
+- **Agreed** — Use the confirmed database path, read-only access, MYT grouping and four output fields.
+- **Integration check** — Verify the forecast widget and distinguish `N/A`, `Unavailable`
+  and a valid RM 0.00 after M2 connects the flow.
 
-- Keep SQLite and the existing four-field `readings` table.
-- Keep the existing dashboard output fields `cost`, `peakHour` and `tip`.
-- Use Malaysia time and the latest simulated date for analysis.
+### M3
 
-**What I want to confirm**
+- **Next** — Build and test the calculation pipeline and read-only loader independently of Node-RED.
+- **Team review** — Settle the demo rate, minimum complete days, peak ties and tip rules before the demo.
 
-- Direct read-only access to SQLite, including the actual database path and final schema.
-- Use RM0.50/kWh as a configurable demonstration tariff and display the current simulated day's accumulated cost.
-- Define peak hour as the hour with the highest energy usage during the current simulated day.
-- Group energy by the reading's local timestamp consistently with the dashboard's current date query.
-- Forecast the next 30 simulated days using the daily average of complete historical days (minimum 7 days).
-- Add a `forecast` output field and corresponding dashboard widget.
-- Display N/A for unavailable forecasts or peak hours, and distinguish an unavailable API from zero consumption.
+## 5. Decision record
 
-Please confirm these points or suggest any changes.
-
-## 5. Record team decisions
-
-| Member | Confirmed / proposed changes | Date |
+| Owner | Evidence | Status on 25 December 2026 |
 | --- | --- | --- |
-| M1 — Jason | Confirmed all five items, including day boundaries | 24 December 2026 |
-| M2 — Chun Shang | Pending | |
-| M3 — Phing Hong | Pending | |
-| M4 — Doris | Confirmed all nine items | 24 December 2026 |
+| M1 | [PR #3](https://github.com/GSheng05/energy-usage-monitoring/pull/3), 24 December | All five agreed. Simulator merged in PR #8. Combined flow test pending. |
+| M2 | [PR #7](https://github.com/GSheng05/energy-usage-monitoring/pull/7) | Intake merged. Analysis polling and shared flow integration pending. |
+| M3 | [PR #5](https://github.com/GSheng05/energy-usage-monitoring/pull/5) | Session 1 merged. Session 2 implemented locally. Demo settings remain configurable proposals. |
+| M4 | [PR #6](https://github.com/GSheng05/energy-usage-monitoring/pull/6), 24 December | All nine agreed. Dashboard changes pending. |
 
-Once agreed, update the shared [interfaces](../docs/interfaces.md) and [handoff](../handoff.md) with the final decisions. M3 will update [analysis README](README.md) with the API contract, run instructions and tests. M2 and M4 coordinate modifications to `node-red/flows.json`.
+After the remaining decisions, update [interfaces](../docs/interfaces.md), [handoff](../handoff.md)
+and the [analysis README](README.md). M2 and M4 coordinate edits to the [shared flow](../node-red/flows.json).
 
 ## References
 
 - [Project README](../README.md)
-- [Shared interfaces](../docs/interfaces.md)
-- [Handoff and open questions](../handoff.md)
 - [SQLite schema](../database/schema.sql)
-- [Node-RED flows](../node-red/flows.json)
-- [Current simulator implementation](https://github.com/GSheng05/energy-usage-monitoring/tree/simulator/simulator)
+- [Simulator on main](../simulator/README.md)
