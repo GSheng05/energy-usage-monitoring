@@ -3,6 +3,8 @@
 Simulates a household's electricity use and sends the readings to Node-RED. Object-oriented Python:
 one class per appliance. Needs Python 3.8 or later and no extra packages.
 
+Notes and questions for the other members are in [M1_HANDOFF.md](M1_HANDOFF.md).
+
 ## Run it
 
 1. Start Node-RED: run `npm start` in the `node-red/` folder. If the test flow with fake readings is
