@@ -4,7 +4,7 @@ from unittest import mock
 
 from appliances import MALAYSIA_TIME
 from household import default_household
-from sender import Sender
+from sender import HISTORICAL, LIVE, Sender
 from simulation import Simulation
 
 LIVE_START = datetime(2026, 12, 24, 17, 30, tzinfo=MALAYSIA_TIME)
@@ -16,9 +16,11 @@ class RecordingSender(Sender):
 
     def __init__(self):
         self.lists = []
+        self.modes = []
 
-    def send(self, readings):
+    def send(self, readings, mode):
         self.lists.append(list(readings))
+        self.modes.append(mode)
         return True
 
     def all_readings(self):
@@ -53,6 +55,7 @@ class PastDataTests(unittest.TestCase):
     def test_sends_one_list_per_day(self):
         lists = self.past.lists
         self.assertEqual(len(lists), 31)
+        self.assertEqual(set(self.past.modes), {HISTORICAL})
         for readings in lists:
             self.assertEqual(len({r.timestamp.date() for r in readings}), 1)
 
@@ -103,10 +106,10 @@ class SlowSender(RecordingSender):
         self._seconds_per_send = seconds_per_send
         self.sent_at = []
 
-    def send(self, readings):
+    def send(self, readings, mode):
         self.sent_at.append(self._time.now)
         self._time.sleep(self._seconds_per_send(len(self.sent_at)))
-        return super().send(readings)
+        return super().send(readings, mode)
 
 
 class LiveTests(unittest.TestCase):
@@ -124,6 +127,7 @@ class LiveTests(unittest.TestCase):
     def test_sends_all_five_appliances_at_the_same_time(self):
         sender = self.run_live(max_steps=3)
         self.assertEqual([len(readings) for readings in sender.lists], [5, 5, 5])
+        self.assertEqual(sender.modes, [LIVE] * 3)
         self.assertEqual([{r.timestamp for r in readings} for readings in sender.lists],
                          [{LIVE_START + timedelta(minutes=m)} for m in (2, 4, 6)])
 

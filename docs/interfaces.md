@@ -4,7 +4,13 @@ Status: **proposed by M1 on 23 Dec 2026, waiting for M2, M3 and M4 to confirm.**
 
 ## Reading: simulator to Node-RED
 
-`POST http://localhost:1880/readings` with `Content-Type: application/json`
+| Data | Request | Body |
+| --- | --- | --- |
+| Live | `POST http://127.0.0.1:1880/readings?mode=live` | A list of exactly five readings, one per appliance, all with the same timestamp |
+| Past | `POST http://127.0.0.1:1880/readings?mode=historical` | A list of any length |
+
+Send `Content-Type: application/json`. Use `127.0.0.1` in code, because `localhost` can add about 2
+seconds to every request on Windows. Each reading looks like this:
 
 ```json
 {
@@ -22,8 +28,8 @@ Status: **proposed by M1 on 23 Dec 2026, waiting for M2, M3 and M4 to confirm.**
 | `watts` | number | Power at that moment. 0 when the appliance is off |
 | `energy_kwh` | number | Energy used since this appliance's previous reading. Not a running total |
 
-The body is either one reading or a list of readings. Node-RED replies `200` if accepted and `400` if
-the data is invalid.
+Node-RED replies `200` if accepted. If any reading is invalid, it replies `400` and saves none of the
+list.
 
 ### Timestamp
 
@@ -52,9 +58,10 @@ Example: a 1,200 W aircon is on from 20:00 to 20:05, Malaysia time.
 | Mode | Behaviour |
 | --- | --- |
 | Live | 1 real second = 1 simulated minute. Each appliance sends every 2 real seconds, which is every 2 simulated minutes |
-| Past data | 30 days, one reading per appliance every 15 simulated minutes, sent as lists once before the live demo |
+| Past data | 30 full days plus the current day up to 17:30, one reading per appliance every 15 simulated minutes. Sent once before live mode, one list per day |
 
-The speed is a setting in the simulator. Five appliances over 30 days is 14,400 past readings.
+The speed is a setting in the simulator. The default past data is 14,755 readings.
+Live mode starts at 17:30 simulated time, so that a short demo shows the evening.
 
 ## Storage
 

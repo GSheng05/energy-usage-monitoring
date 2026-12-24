@@ -4,6 +4,7 @@ import time
 from datetime import timedelta
 
 from appliances import MALAYSIA_TIME
+from sender import HISTORICAL, LIVE
 
 
 class Simulation:
@@ -35,11 +36,11 @@ class Simulation:
             # The last step can be shorter, so that the past data ends exactly at live_start.
             next_time = min(now + self.PAST_STEP, self._live_start)
             if next_time.date() != now.date():
-                self._sender.send(day_readings)
+                self._sender.send(day_readings, HISTORICAL)
                 day_readings = []
             now = next_time
         # The sender keeps any list it could not deliver, so the last result covers all of them.
-        return self._sender.send(day_readings)
+        return self._sender.send(day_readings, HISTORICAL)
 
     def run_live(self, minutes_per_second=1, max_steps=None):
         """Carry on from live_start, sending one list per step until stopped.
@@ -57,4 +58,4 @@ class Simulation:
             due_at = started_at + step * seconds_per_step
             time.sleep(max(0, due_at - time.monotonic()))
             now = self._live_start + step * self.LIVE_STEP
-            self._sender.send(self._household.read_all(now))
+            self._sender.send(self._household.read_all(now), LIVE)

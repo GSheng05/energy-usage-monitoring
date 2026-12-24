@@ -1,6 +1,6 @@
 # Handoff: project skeleton
 
-Why the repo is set up the way it is, and what can still change. Last updated 23 Dec 2026.
+Why the repo is set up the way it is, and what can still change. Last updated 25 Dec 2026.
 
 **Current state:** structure only. No module code is written yet, and `node-red/flows.json` is empty.
 Node-RED was test-started with the dashboard and SQLite nodes loaded (Windows, Node.js 22.14).
@@ -56,6 +56,7 @@ Node-RED was test-started with the dashboard and SQLite nodes loaded (Windows, N
 - **Trade-off:** a lost reading loses its energy from the bill.
 - **Watch out:** convert to Malaysia time before working out peak hours or bills.
 - **Changes:** 23 Dec 2026: added `energy_kwh`, defined `timestamp`, and allowed lists.
+  25 Dec 2026: added `?mode=live` and `?mode=historical`, to match M2's ingestion flow.
 
 ### 5. Analysis module in Python
 
@@ -106,7 +107,8 @@ Node-RED was test-started with the dashboard and SQLite nodes loaded (Windows, N
   data is generated all at once.
 - **Trade-off:** timestamps do not match the real clock, so no module should compare them with the
   current time.
-- **Changes:** _none yet_
+- **Changes:** 25 Dec 2026: past data also covers the current day up to 17:30, where live mode starts,
+  so that a short demo shows the evening.
 
 ### 11. Prices kept out of the simulator
 
@@ -135,4 +137,6 @@ When a decision changes, update its **Changes** line above and add a row here.
 | 22 Dec 2026 | All | Initial skeleton | M1 |
 | 23 Dec 2026 | 4 | Added `energy_kwh` for bills, defined `timestamp` as the reading time, allowed lists | M1 |
 | 23 Dec 2026 | 10, 11 | Added simulated time, 30 days of past data, and prices kept out of the simulator | M1 |
+| 25 Dec 2026 | 4 | Readings are labelled live or historical, to match M2's ingestion flow | M1 |
+| 25 Dec 2026 | 10 | Live mode starts at 17:30, and past data runs up to that time | M1 |
 | | | | |

@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from appliances import MALAYSIA_TIME
 from reading import Reading
-from sender import ConsoleSender, NodeRedSender, Sender
+from sender import HISTORICAL, LIVE, ConsoleSender, NodeRedSender, ProgressSender, Sender
 
 
 def reading(minute, watts=1200):
@@ -66,15 +66,15 @@ class SenderTests(unittest.TestCase):
             Sender()
 
     def test_console_sender_prints_one_line_per_reading(self):
-        self.assertTrue(ConsoleSender().send([reading(0), reading(2)]))
+        self.assertTrue(ConsoleSender().send([reading(0), reading(2)], LIVE))
         lines = [json.loads(line) for line in self.output.getvalue().splitlines()]
         self.assertEqual(lines, [reading(0).to_dict(), reading(2).to_dict()])
 
     def test_posts_one_json_list(self):
         server = self.start_server()
-        self.assertTrue(NodeRedSender(server.url).send([reading(0), reading(2)]))
+        self.assertTrue(NodeRedSender(server.url).send([reading(0), reading(2)], LIVE))
         self.assertEqual(server.received, [
-            (200, "/readings", "application/json", [reading(0).to_dict(), reading(2).to_dict()]),
+            (200, "/readings?mode=live", "application/json", [reading(0).to_dict(), reading(2).to_dict()]),
         ])
 
     def test_keeps_readings_while_offline_then_sends_them_in_order(self):
@@ -82,13 +82,13 @@ class SenderTests(unittest.TestCase):
         port, url = server.port, server.url
         server.stop()
         sender = NodeRedSender(url, timeout_seconds=1)
-        self.assertFalse(sender.send([reading(0)]))
-        self.assertFalse(sender.send([reading(2)]))
+        self.assertFalse(sender.send([reading(0)], LIVE))
+        self.assertFalse(sender.send([reading(2)], LIVE))
         self.assertEqual(sender.waiting_count, 2)
         self.assertEqual(self.output.getvalue().count("not available"), 1)
 
         server = self.start_server(port)
-        self.assertTrue(sender.send([reading(4)]))
+        self.assertTrue(sender.send([reading(4)], LIVE))
         self.assertEqual(server.accepted_times(), ["00", "02", "04"])
         self.assertEqual(sender.waiting_count, 0)
         self.assertIn("available again", self.output.getvalue())
@@ -97,19 +97,50 @@ class SenderTests(unittest.TestCase):
         server = self.start_server()
         server.statuses = [404, 503]
         sender = NodeRedSender(server.url)
-        self.assertFalse(sender.send([reading(0)]))
-        self.assertFalse(sender.send([reading(2)]))
-        self.assertTrue(sender.send([reading(4)]))
+        self.assertFalse(sender.send([reading(0)], LIVE))
+        self.assertFalse(sender.send([reading(2)], LIVE))
+        self.assertTrue(sender.send([reading(4)], LIVE))
         self.assertEqual(server.accepted_times(), ["00", "02", "04"])
 
     def test_does_not_retry_rejected_readings(self):
         server = self.start_server()
         server.statuses = [400]
         sender = NodeRedSender(server.url)
-        self.assertTrue(sender.send([reading(0)]))
+        self.assertTrue(sender.send([reading(0)], LIVE))
         self.assertIn("rejected", self.output.getvalue())
-        self.assertTrue(sender.send([reading(2)]))
+        self.assertTrue(sender.send([reading(2)], LIVE))
         self.assertEqual([status for status, *_ in server.received], [400, 200])
+        self.assertEqual(sender.rejected_count, 1)
+
+    def test_labels_each_list_as_historical_or_live(self):
+        server = self.start_server()
+        sender = NodeRedSender(server.url)
+        sender.send([reading(0), reading(2)], HISTORICAL)
+        sender.send([reading(4)], LIVE)
+        self.assertEqual([path for _, path, *_ in server.received],
+                         ["/readings?mode=historical", "/readings?mode=live"])
+
+    def test_waiting_lists_keep_their_label(self):
+        server = self.start_server()
+        server.statuses = [503]
+        sender = NodeRedSender(server.url)
+        sender.send([reading(0)], HISTORICAL)
+        sender.send([reading(2)], LIVE)
+        self.assertEqual([path[-10:] for _, path, *_ in server.received],
+                         ["historical", "historical", "?mode=live"])
+
+    def test_progress_sender_prints_a_summary_and_passes_readings_on(self):
+        server = self.start_server()
+        sender = ProgressSender(NodeRedSender(server.url))
+        self.assertTrue(sender.send([reading(0), reading(2)], HISTORICAL))
+        self.assertTrue(sender.send([reading(4)], LIVE))
+        self.assertTrue(sender.send([reading(6, watts=0)], LIVE))
+        self.assertEqual(self.output.getvalue().splitlines(), [
+            "22 Dec  2 past readings",
+            "22 Dec 20:04  total 1200 W  (aircon 1200 W)",
+            "22 Dec 20:06  total 0 W  (all off)",
+        ])
+        self.assertEqual(len(server.received), 3)
 
 
 if __name__ == "__main__":
