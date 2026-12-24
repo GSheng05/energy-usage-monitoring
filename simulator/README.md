@@ -1,21 +1,60 @@
 # Simulator (M1)
 
-Object-oriented Python: one class per appliance. Needs Python 3 and no extra packages.
+Simulates a household's electricity use and sends the readings to Node-RED. Object-oriented Python:
+one class per appliance. Needs Python 3.8 or later and no extra packages.
 
-Run these from the `simulator/` folder:
+Notes and questions for the other members are in [M1_HANDOFF.md](M1_HANDOFF.md).
+
+## Run it
+
+1. Start Node-RED: run `npm start` in the `node-red/` folder. If the test flow with fake readings is
+   still enabled, disable it first, or its data will mix with this.
+2. In a second terminal, from the `simulator/` folder:
 
 ```
-python main.py --start 2026-12-22T19:00 --hours 4
+python main.py
+```
+
+This loads 30 full days of past data plus today up to 17:30, then carries on live from 17:30.
+One real second is one simulated minute, and readings are sent every 2 seconds. Press Ctrl+C to stop.
+
+It is fine to start Node-RED second, or to restart it. Readings are kept and sent when it is back, as
+long as the simulator keeps running.
+
+### Running it again
+
+The database ignores readings it already has. If you run the simulator again with the same start, the
+energy total will not change until live mode passes the last saved time. For a fresh demo, stop
+Node-RED, delete `node-red/readings.db`, then start Node-RED again.
+
+### Options
+
+| Option | Meaning | Default |
+| --- | --- | --- |
+| `--start 2026-12-28T17:30` | When live mode starts, in Malaysia time | Today at 17:30 |
+| `--speed 4` | Simulated minutes per real second | 1 |
+| `--past-days 7` | Full days of past data to load first | 30 |
+| `--seed 5` | A different household pattern. The same seed and start give the same readings | 0 |
+| `--url http://127.0.0.1:1880/readings` | Where to send readings | This address |
+| `--print` | Print the readings instead of sending them. Node-RED is not needed | Off |
+
+## Test it
+
+From the `simulator/` folder:
+
+```
 python -m unittest
 ```
+
+## Files
 
 | File | Contents |
 | --- | --- |
 | `reading.py` | One reading, in [the shared format](../docs/interfaces.md) |
 | `appliances.py` | The `Appliance` base class and the five appliances |
 | `household.py` | Holds the appliances and reads them together |
-| `main.py` | Prints readings to the screen |
+| `sender.py` | Sends readings to the screen or to Node-RED |
+| `simulation.py` | Runs the household through simulated time, first past data, then live |
+| `main.py` | The command that runs everything |
 
-Power values and usage times are estimates, set at the top of each class.
-
-Not built yet: sending readings to Node-RED, the live speed setting, and 30 days of past data.
+Power values and usage times are estimates, set in each class in `appliances.py`.

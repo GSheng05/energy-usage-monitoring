@@ -49,8 +49,14 @@ npm install
 npm start
 ```
 
-The Node-RED editor opens at http://localhost:1880. Instructions for running the Python modules
-will be added here as they are built.
+The Node-RED editor opens at http://localhost:1880. Then, in a second terminal, start the simulator:
+
+```
+cd energy-usage-monitoring/simulator
+python main.py
+```
+
+See [the simulator README](simulator/README.md) for its options and how to reset the data.
 
 ## Working together
 
