@@ -28,7 +28,7 @@ These conventions are implemented or documented in the repository, but the share
 
 ## 2. Items to confirm
 
-### M1 — Simulator (Jason)
+### M1 — Simulator
 
 | Confirm | Proposed decision / question |
 | --- | --- |
@@ -50,7 +50,7 @@ These conventions are implemented or documented in the repository, but the share
 
 Live timing, historical data and the transition are agreed but not built yet.
 
-### M2 — Node-RED (Chun Shang)
+### M2 — Node-RED
 
 | Confirm | Proposed decision / question |
 | --- | --- |
@@ -62,7 +62,7 @@ Live timing, historical data and the transition are agreed but not built yet.
 | [ ] Alerts | M2 owns real-time threshold alerts; M3 generates historical consumption insights and saving tips. |
 | [ ] Test data | Disable automatic fake readings before the actual simulator runs. Coordinate clearing old test data from the demo database. |
 
-### M4 — Database and dashboard (Doris)
+### M4 — Database and dashboard
 
 | Confirm | Proposed decision / question |
 | --- | --- |
@@ -76,7 +76,7 @@ Live timing, historical data and the transition are agreed but not built yet.
 | [ ] Forecast widget | Add a widget labelled Estimated 30-day cost (RM), and extend `Split analysis` to handle `forecast`. |
 | [ ] Empty / unavailable data | Display N/A for unavailable peak hour and forecast. Keep the zero-cost result distinguishable from a service error. |
 
-### M3 — Analysis (Phing Hong)
+### M3 — Analysis
 
 | Confirm | Proposed decision |
 | --- | --- |
