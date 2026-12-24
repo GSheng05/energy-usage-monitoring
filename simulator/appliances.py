@@ -116,8 +116,8 @@ class ScheduledAppliance(Appliance):
 class AirConditioner(ScheduledAppliance):
     """On overnight: works hard to cool the room, then uses less to keep it cool."""
 
-    COOLING_WATTS = 1200
-    KEEPING_COOL_WATTS = 600
+    COOLING_WATTS = 1300
+    KEEPING_COOL_WATTS = 700
 
     def __init__(self, name="aircon", seed=0):
         super().__init__(name, seed)
@@ -125,7 +125,7 @@ class AirConditioner(ScheduledAppliance):
     def plan_day(self, day, rng):
         start = self._around(day, 22, 0, rng, vary_by=30)
         cooled = start + timedelta(minutes=60)
-        end = cooled + timedelta(minutes=rng.randint(360, 480))
+        end = cooled + timedelta(minutes=rng.randint(180, 300))
         return [
             Session(start, cooled, self.COOLING_WATTS),
             Session(cooled, end, self.KEEPING_COOL_WATTS),
@@ -141,21 +141,21 @@ class Lights(ScheduledAppliance):
         super().__init__(name, seed)
 
     def plan_day(self, day, rng):
-        start = self._around(day, 19, 0, rng, vary_by=15)
+        start = self._around(day, 18, 0, rng, vary_by=15)
         end = self._around(day, 23, 0, rng, vary_by=30)
         return [Session(start, end, self.WATTS)]
 
 
 class WashingMachine(ScheduledAppliance):
-    """Runs every second day, going through three stages."""
+    """Runs every third day, going through three stages."""
 
-    STAGES = [("wash", 30, 500), ("rinse", 15, 150), ("spin", 10, 400)]  # name, minutes, watts
+    STAGES = [("wash", 35, 500), ("rinse", 15, 150), ("spin", 10, 400)]  # name, minutes, watts
 
     def __init__(self, name="washing_machine", seed=0):
         super().__init__(name, seed)
 
     def plan_day(self, day, rng):
-        if day.toordinal() % 2 == 1:
+        if day.toordinal() % 3 != 0:
             return []
         sessions = []
         start = self._around(day, 10, 0, rng, vary_by=60)

@@ -58,13 +58,13 @@ class ApplianceTests(unittest.TestCase):
         self.assertAlmostEqual(every_2, every_15, places=4)
 
     def test_aircon_keeps_running_past_midnight(self):
-        self.assertEqual(AirConditioner().power_at(at(1, day=23)), 600)
+        self.assertEqual(AirConditioner().power_at(at(1, day=23)), 700)
         self.assertEqual(AirConditioner().power_at(at(12)), 0)
 
-    def test_washing_machine_runs_every_second_day(self):
-        used = [total_energy(WashingMachine(), at(0, day=d), 23, 1) > 0 for d in range(1, 9)]
-        self.assertEqual(used[:2] * 4, used)
-        self.assertNotEqual(used[0], used[1])
+    def test_washing_machine_runs_every_third_day(self):
+        used = [total_energy(WashingMachine(), at(0, day=d), 23, 1) > 0 for d in range(1, 10)]
+        self.assertEqual(used[:3].count(True), 1)
+        self.assertEqual(used[:3] * 3, used)
 
 
 class HouseholdTests(unittest.TestCase):
