@@ -66,15 +66,29 @@ Live timing, historical data and the transition are agreed but not built yet.
 
 | Confirm | Proposed decision / question |
 | --- | --- |
-| [ ] SQLite access | Allow M3 to read the existing database directly in read-only mode. |
-| [ ] Database location | Confirm the resolved path of `readings.db` (possibly `node-red/readings.db`), and confirm that M3 runs on the same machine. |
-| [ ] Schema | Keep the existing `readings(appliance, timestamp, watts, energy_kwh)` table. |
-| [ ] Billing period | Display accumulated cost for the current simulated day and a separate next-30-day cost forecast. |
-| [ ] Peak hour | Highest total hourly kWh within the current simulated day, formatted as HH:00 MYT. |
-| [ ] Boundary handling | Assign interval energy to the reading timestamp's local hour/day, matching the current dashboard date query. This approximates consumption near hour/day boundaries. |
-| [ ] Output format | Preserve `cost`, `peakHour` and `tip`; add `forecast`. |
-| [ ] Forecast widget | Add a widget labelled Estimated 30-day cost (RM), and extend `Split analysis` to handle `forecast`. |
-| [ ] Empty / unavailable data | Display N/A for unavailable peak hour and forecast. Keep the zero-cost result distinguishable from a service error. |
+| [x] SQLite access | Allow M3 to read the existing database directly in read-only mode. |
+| [x] Database location | Confirm the resolved path of `readings.db` (possibly `node-red/readings.db`), and confirm that M3 runs on the same machine. |
+| [x] Schema | Keep the existing `readings(appliance, timestamp, watts, energy_kwh)` table. |
+| [x] Billing period | Display accumulated cost for the current simulated day and a separate next-30-day cost forecast. |
+| [x] Peak hour | Highest total hourly kWh within the current simulated day, formatted as HH:00 MYT. |
+| [x] Boundary handling | Assign interval energy to the reading timestamp's local hour/day, matching the current dashboard date query. This approximates consumption near hour/day boundaries. |
+| [x] Output format | Preserve `cost`, `peakHour` and `tip`; add `forecast`. |
+| [x] Forecast widget | Add a widget labelled Estimated 30-day cost (RM), and extend `Split analysis` to handle `forecast`. |
+| [x] Empty / unavailable data | Display N/A for unavailable peak hour and forecast. Keep the zero-cost result distinguishable from a service error. |
+
+**M4 reply (Doris, 24 December 2026):**
+
+| Item | Answer |
+| --- | --- |
+| SQLite access | Yes, M3 can read the database directly in read-only mode. Only Node-RED writes to it. |
+| Database location | `node-red/readings.db`, with Node-RED started by `npm start` from the `node-red/` folder. M3 runs on the same machine. Please keep the path as a setting. |
+| Schema | Yes, keep the `readings` table as it is in `database/schema.sql`. |
+| Billing period | Yes, show the cost so far for the current simulated day, and a separate 30-day forecast. |
+| Peak hour | Yes, the hour with the highest total kWh in the current simulated day, in Malaysia time. |
+| Boundary handling | Yes, use the Malaysia-time hour and day of each reading's timestamp. The dashboard's daily kWh already uses the same day rule. |
+| Output format | Yes, keep `cost`, `peakHour` and `tip`, and add `forecast`. |
+| Forecast widget | Yes, I will add "Estimated 30-day cost (RM)" and update `Split analysis`. Not built yet. |
+| Empty / unavailable data | Yes, show N/A for a missing peak hour or forecast. If the analysis service is down, show "Unavailable" instead of RM 0.00. M2's flow needs to pass that status to the dashboard. Not built yet. |
 
 ### M3 — Analysis
 
@@ -176,7 +190,7 @@ Please confirm these points or suggest any changes.
 | M1 — Jason | Confirmed all five items, including day boundaries | 24 December 2026 |
 | M2 — Chun Shang | Pending | |
 | M3 — Phing Hong | Pending | |
-| M4 — Doris | Pending | |
+| M4 — Doris | Confirmed all nine items | 24 December 2026 |
 
 Once agreed, update the shared [interfaces](../docs/interfaces.md) and [handoff](../handoff.md) with the final decisions. M3 will update [analysis README](README.md) with the API contract, run instructions and tests. M2 and M4 coordinate modifications to `node-red/flows.json`.
 
