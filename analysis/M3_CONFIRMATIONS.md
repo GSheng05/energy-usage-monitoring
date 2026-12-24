@@ -45,7 +45,7 @@ These conventions are implemented or documented in the repository, but the share
 | Reading format | Yes, the four fields and five appliance names. |
 | Live timing | Yes, readings every 2 simulated minutes. |
 | Historical data | Yes, 30 full days, with readings every 15 simulated minutes. |
-| History-to-live transition | Yes, no gap or double counting. The same simulator carries on from the last past reading, so only the very first reading has zero energy. Day boundaries are still to be confirmed. |
+| History-to-live transition | Yes, no gap or double counting. The same simulator carries on from the last past reading, so only the very first reading has zero energy. For day boundaries, count each reading's energy on the Malaysia-time day of its timestamp, as proposed. A 00:00 reading therefore counts towards the new day. |
 | Coverage | Yes, all five appliances report even when off, with `watts` at 0. |
 
 Live timing, historical data and the transition are agreed but not built yet.
@@ -173,7 +173,7 @@ Please confirm these points or suggest any changes.
 
 | Member | Confirmed / proposed changes | Date |
 | --- | --- | --- |
-| M1 — Jason | Confirmed all five items; day boundaries still to be confirmed | 24 December 2026 |
+| M1 — Jason | Confirmed all five items, including day boundaries | 24 December 2026 |
 | M2 — Chun Shang | Pending | |
 | M3 — Phing Hong | Pending | |
 | M4 — Doris | Pending | |
