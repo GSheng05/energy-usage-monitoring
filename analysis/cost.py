@@ -3,10 +3,11 @@
 from collections.abc import Iterable, Mapping
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, DecimalException
-from typing import TypeAlias, TypeVar
+from typing import TypeVar
 
 from .config import TARIFF_RATE
 from .energy import (
+    Number,
     Reading,
     as_nonnegative_decimal,
     calculate_daily_energy,
@@ -16,7 +17,6 @@ from .energy import (
 
 _SEN = Decimal("0.01")
 _Key = TypeVar("_Key", str, date)
-Number: TypeAlias = int | float | Decimal
 
 
 def _cost_at_rate(energy_kwh: Number, rate: Decimal) -> Decimal:
