@@ -1,5 +1,6 @@
 import unittest
 from datetime import datetime, timedelta
+from unittest import mock
 
 from appliances import MALAYSIA_TIME
 from household import default_household
@@ -77,6 +78,89 @@ class PastDataTests(unittest.TestCase):
     def test_rejects_a_start_without_a_time_zone(self):
         with self.assertRaises(ValueError):
             run_past_data(datetime(2026, 12, 24, 17, 30))
+
+
+
+class FakeTime:
+    """Replaces the time module, so live tests finish at once."""
+
+    def __init__(self):
+        self.now = 100.0
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+class SlowSender(RecordingSender):
+    """Takes some fake time for each send, and notes when each send started."""
+
+    def __init__(self, fake_time, seconds_per_send):
+        super().__init__()
+        self._time = fake_time
+        self._seconds_per_send = seconds_per_send
+        self.sent_at = []
+
+    def send(self, readings):
+        self.sent_at.append(self._time.now)
+        self._time.sleep(self._seconds_per_send(len(self.sent_at)))
+        return super().send(readings)
+
+
+class LiveTests(unittest.TestCase):
+    def setUp(self):
+        self.time = FakeTime()
+        patcher = mock.patch("simulation.time", self.time)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def run_live(self, seconds_per_send=lambda count: 0, **options):
+        sender = SlowSender(self.time, seconds_per_send)
+        Simulation(default_household(), sender, LIVE_START).run_live(**options)
+        return sender
+
+    def test_sends_all_five_appliances_at_the_same_time(self):
+        sender = self.run_live(max_steps=3)
+        self.assertEqual([len(readings) for readings in sender.lists], [5, 5, 5])
+        self.assertEqual([{r.timestamp for r in readings} for readings in sender.lists],
+                         [{LIVE_START + timedelta(minutes=m)} for m in (2, 4, 6)])
+
+    def test_sends_every_two_seconds(self):
+        self.assertEqual(self.run_live(max_steps=3).sent_at, [102, 104, 106])
+
+    def test_speed_can_be_changed(self):
+        self.assertEqual(self.run_live(max_steps=3, minutes_per_second=4).sent_at,
+                         [100.5, 101, 101.5])
+
+    def test_slow_sends_do_not_cause_drift(self):
+        sender = self.run_live(lambda count: 0.7, max_steps=100)
+        self.assertAlmostEqual(sender.sent_at[-1], 100 + 100 * 2)
+
+    def test_catches_up_after_a_long_delay(self):
+        sender = self.run_live(lambda count: 5 if count == 1 else 0, max_steps=5)
+        self.assertEqual(sender.sent_at, [102, 107, 107, 108, 110])
+
+    def test_no_gap_or_double_counting_after_past_data(self):
+        sender = RecordingSender()
+        simulation = Simulation(default_household(), sender, LIVE_START, past_days=1)
+        simulation.send_past_data()
+        simulation.run_live(max_steps=300)
+        readings = sender.all_readings()
+        self.assertEqual(len({(r.appliance, r.timestamp) for r in readings}), len(readings))
+
+        sent = {}
+        for r in readings:
+            sent[r.appliance] = sent.get(r.appliance, 0) + r.energy_kwh
+        household = default_household()
+        household.read_all(readings[0].timestamp)
+        for expected in household.read_all(LIVE_START + timedelta(minutes=600)):
+            self.assertAlmostEqual(sent[expected.appliance], expected.energy_kwh, places=3)
+
+    def test_rejects_a_speed_of_zero(self):
+        with self.assertRaises(ValueError):
+            self.run_live(minutes_per_second=0, max_steps=1)
 
 
 if __name__ == "__main__":

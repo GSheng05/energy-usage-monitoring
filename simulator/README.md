@@ -15,9 +15,9 @@ python -m unittest
 | `appliances.py` | The `Appliance` base class and the five appliances |
 | `household.py` | Holds the appliances and reads them together |
 | `sender.py` | Sends readings to the screen or to Node-RED |
-| `simulation.py` | Runs the household through simulated time, starting with past data |
+| `simulation.py` | Runs the household through simulated time, first past data, then live |
 | `main.py` | Prints readings to the screen |
 
 Power values and usage times are estimates, set at the top of each class.
 
-Not built yet: live mode, and running everything from `main.py`.
+Not built yet: running everything from `main.py`.
