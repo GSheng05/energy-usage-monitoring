@@ -96,7 +96,9 @@
         "z": "m2tab_routing",
         "name": "Live processing out",
         "mode": "link",
-        "links": [],
+        "links": [
+            "m2_agg_live_in"
+        ],
         "x": 900,
         "y": 160,
         "wires": []
