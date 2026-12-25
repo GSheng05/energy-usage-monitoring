@@ -139,4 +139,5 @@ When a decision changes, update its **Changes** line above and add a row here.
 | 23 Dec 2026 | 10, 11 | Added simulated time, 30 days of past data, and prices kept out of the simulator | M1 |
 | 25 Dec 2026 | 4 | Readings are labelled live or historical, to match M2's ingestion flow | M1 |
 | 25 Dec 2026 | 10 | Live mode starts at 17:30, and past data runs up to that time | M1 |
+| 25 Dec 2026 | Simulator | Weekends now differ from weekdays, as M3 asked | M1 |
 | | | | |

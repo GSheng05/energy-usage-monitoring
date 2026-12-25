@@ -20,6 +20,10 @@ MALAYSIA_TIME = timezone(timedelta(hours=8))
 ONE_MINUTE = timedelta(minutes=1)
 
 
+def is_weekend(day):
+    return day.weekday() >= 5  # Monday is 0, so Saturday is 5 and Sunday is 6
+
+
 class Appliance(ABC):
     """Base class. A subclass only has to say how much power it uses at a given time."""
 
@@ -114,7 +118,10 @@ class ScheduledAppliance(Appliance):
 
 
 class AirConditioner(ScheduledAppliance):
-    """On overnight: works hard to cool the room, then uses less to keep it cool."""
+    """On overnight, and on weekend afternoons.
+
+    It works hard to cool the room for the first hour, then uses less to keep it cool.
+    """
 
     COOLING_WATTS = 1300
     KEEPING_COOL_WATTS = 700
@@ -124,8 +131,15 @@ class AirConditioner(ScheduledAppliance):
 
     def plan_day(self, day, rng):
         start = self._around(day, 22, 0, rng, vary_by=30)
+        sessions = self._run(start, total_minutes=rng.randint(240, 360))
+        if is_weekend(day):
+            start = self._around(day, 14, 0, rng, vary_by=30)
+            sessions += self._run(start, total_minutes=rng.randint(120, 180))
+        return sessions
+
+    def _run(self, start, total_minutes):
         cooled = start + timedelta(minutes=60)
-        end = cooled + timedelta(minutes=rng.randint(180, 300))
+        end = start + timedelta(minutes=total_minutes)
         return [
             Session(start, cooled, self.COOLING_WATTS),
             Session(cooled, end, self.KEEPING_COOL_WATTS),
@@ -133,7 +147,7 @@ class AirConditioner(ScheduledAppliance):
 
 
 class Lights(ScheduledAppliance):
-    """On from the evening until bedtime."""
+    """On from the evening until bedtime, which is an hour later on weekends."""
 
     WATTS = 80
 
@@ -143,6 +157,8 @@ class Lights(ScheduledAppliance):
     def plan_day(self, day, rng):
         start = self._around(day, 18, 0, rng, vary_by=15)
         end = self._around(day, 23, 0, rng, vary_by=30)
+        if is_weekend(day):
+            end += timedelta(hours=1)
         return [Session(start, end, self.WATTS)]
 
 
@@ -167,17 +183,19 @@ class WashingMachine(ScheduledAppliance):
 
 
 class Kettle(ScheduledAppliance):
-    """Short bursts of high power, a few times a day."""
+    """Short bursts of high power, a few times a day. Breakfast is later on weekends."""
 
     WATTS = 2200
-    USUAL_TIMES = [(7, 30), (13, 0), (20, 30)]
+    WEEKDAY_TIMES = [(7, 30), (13, 0), (20, 30)]
+    WEEKEND_TIMES = [(9, 0), (13, 0), (20, 30)]
 
     def __init__(self, name="kettle", seed=0):
         super().__init__(name, seed)
 
     def plan_day(self, day, rng):
         sessions = []
-        for hour, minute in self.USUAL_TIMES:
+        usual_times = self.WEEKEND_TIMES if is_weekend(day) else self.WEEKDAY_TIMES
+        for hour, minute in usual_times:
             start = self._around(day, hour, minute, rng, vary_by=20)
             end = start + timedelta(minutes=rng.randint(3, 5))
             sessions.append(Session(start, end, self.WATTS))
