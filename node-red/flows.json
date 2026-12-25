@@ -27,25 +27,6 @@
         "titleBarStyle": "default"
     },
     {
-        "id": "m4theme",
-        "type": "ui-theme",
-        "name": "Energy theme",
-        "colors": {
-            "surface": "#ffffff",
-            "primary": "#0094ce",
-            "bgPage": "#eeeeee",
-            "groupBg": "#ffffff",
-            "groupOutline": "#cccccc"
-        },
-        "sizes": {
-            "density": "default",
-            "pagePadding": "12px",
-            "groupGap": "12px",
-            "groupBorderRadius": "4px",
-            "widgetGap": "12px"
-        }
-    },
-    {
         "id": "m4page",
         "type": "ui-page",
         "name": "Energy Usage Monitor",
@@ -116,11 +97,44 @@
         "groupType": "default"
     },
     {
+        "id": "m4theme",
+        "type": "ui-theme",
+        "name": "Energy theme",
+        "colors": {
+            "surface": "#ffffff",
+            "primary": "#0094ce",
+            "bgPage": "#eeeeee",
+            "groupBg": "#ffffff",
+            "groupOutline": "#cccccc"
+        },
+        "sizes": {
+            "density": "default",
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "4px",
+            "widgetGap": "12px"
+        }
+    },
+    {
         "id": "7f9c240bb121e2a6",
         "type": "sqlitedb",
         "db": "readings.db",
         "mode": "RWC",
         "ext": false
+    },
+    {
+        "id": "m4g5",
+        "type": "ui-group",
+        "name": "Alert settings",
+        "page": "m4page",
+        "width": "6",
+        "height": "1",
+        "order": 5,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
     },
     {
         "id": "m4i1",
@@ -159,7 +173,7 @@
         "finalize": "",
         "libs": [],
         "x": 320,
-        "y": 160,
+        "y": 220,
         "wires": [
             [
                 "m4d1",
@@ -195,20 +209,6 @@
         ]
     },
     {
-        "id": "m4s1",
-        "type": "sqlite",
-        "z": "m4tab1",
-        "mydb": "7f9c240bb121e2a6",
-        "sqlquery": "msg.topic",
-        "sql": "",
-        "name": "readings.db",
-        "x": 1090,
-        "y": 80,
-        "wires": [
-            []
-        ]
-    },
-    {
         "id": "m4d1",
         "type": "debug",
         "z": "m4tab1",
@@ -217,8 +217,8 @@
         "tosidebar": true,
         "complete": "payload",
         "targetType": "msg",
-        "x": 600,
-        "y": 220,
+        "x": 620,
+        "y": 240,
         "wires": []
     },
     {
@@ -242,22 +242,6 @@
         "wires": [
             [
                 "m4s2"
-            ]
-        ]
-    },
-    {
-        "id": "m4s2",
-        "type": "sqlite",
-        "z": "m4tab1",
-        "mydb": "7f9c240bb121e2a6",
-        "sqlquery": "msg.topic",
-        "sql": "",
-        "name": "readings.db",
-        "x": 370,
-        "y": 580,
-        "wires": [
-            [
-                "m4d2"
             ]
         ]
     },
@@ -310,121 +294,6 @@
         ]
     },
     {
-        "id": "m4ga",
-        "type": "ui-gauge",
-        "z": "m4tab1",
-        "name": "Total now",
-        "group": "m4g1",
-        "order": 1,
-        "value": "payload",
-        "valueType": "msg",
-        "width": 4,
-        "height": 4,
-        "gtype": "gauge-half",
-        "gstyle": "needle",
-        "title": "Total power now",
-        "alwaysShowTitle": false,
-        "units": "W",
-        "icon": "",
-        "prefix": "",
-        "suffix": "",
-        "segments": [
-            {
-                "from": "0",
-                "color": "#5cd65c",
-                "text": "",
-                "textType": "label"
-            },
-            {
-                "from": "1500",
-                "color": "#ffc800",
-                "text": "",
-                "textType": "label"
-            },
-            {
-                "from": "3000",
-                "color": "#ea5353",
-                "text": "",
-                "textType": "label"
-            }
-        ],
-        "min": 0,
-        "max": "4000",
-        "sizeThickness": 16,
-        "sizeGap": 4,
-        "sizeKeyThickness": 8,
-        "styleRounded": true,
-        "styleGlow": false,
-        "className": "",
-        "x": 900,
-        "y": 320,
-        "wires": [
-            []
-        ]
-    },
-    {
-        "id": "m4ch",
-        "type": "ui-chart",
-        "z": "m4tab1",
-        "group": "m4g2",
-        "name": "Watts chart",
-        "label": "Watts by appliance",
-        "order": 1,
-        "chartType": "line",
-        "category": "topic",
-        "categoryType": "msg",
-        "xAxisLabel": "",
-        "xAxisProperty": "time",
-        "xAxisPropertyType": "msg",
-        "xAxisType": "time",
-        "xAxisFormat": "",
-        "xAxisFormatType": "auto",
-        "xmin": "",
-        "xmax": "",
-        "yAxisLabel": "Watts",
-        "yAxisProperty": "payload",
-        "yAxisPropertyType": "msg",
-        "ymin": "0",
-        "ymax": "",
-        "bins": 10,
-        "action": "append",
-        "stackSeries": false,
-        "pointShape": "circle",
-        "pointRadius": 3,
-        "showLegend": true,
-        "removeOlder": "0",
-        "removeOlderUnit": "60",
-        "removeOlderPoints": "180",
-        "colors": [
-            "#0095ff",
-            "#ff7f0e",
-            "#2ca02c",
-            "#a347e1",
-            "#d62728",
-            "#ff9896",
-            "#9467bd",
-            "#c5b0d5",
-            "#ff0000"
-        ],
-        "textColor": [
-            "#666666"
-        ],
-        "textColorDefault": true,
-        "gridColor": [
-            "#e5e5e5"
-        ],
-        "gridColorDefault": true,
-        "width": 8,
-        "height": 6,
-        "className": "",
-        "interpolation": "linear",
-        "x": 910,
-        "y": 380,
-        "wires": [
-            []
-        ]
-    },
-    {
         "id": "m4i4",
         "type": "inject",
         "z": "m4tab1",
@@ -445,22 +314,6 @@
         "wires": [
             [
                 "m4s3"
-            ]
-        ]
-    },
-    {
-        "id": "m4s3",
-        "type": "sqlite",
-        "z": "m4tab1",
-        "mydb": "7f9c240bb121e2a6",
-        "sqlquery": "msg.topic",
-        "sql": "",
-        "name": "readings.db",
-        "x": 340,
-        "y": 700,
-        "wires": [
-            [
-                "m4f5"
             ]
         ]
     },
@@ -488,6 +341,96 @@
         ]
     },
     {
+        "id": "m4f6",
+        "type": "function",
+        "z": "m4tab1",
+        "name": "Split analysis",
+        "func": "const a = msg.payload || {};\n\n// No cost number means the analysis service did not answer.\nif (typeof a.cost !== \"number\") {\n    const down = { payload: \"Unavailable\" };\n    return [down, down, down, down];\n}\n\nconst hasForecast = typeof a.forecast === \"number\";\nreturn [\n    { payload: \"RM \" + a.cost.toFixed(2) },\n    { payload: a.peakHour || \"N/A\" },\n    { payload: a.tip || \"N/A\" },\n    { payload: hasForecast ? a.forecast.toFixed(2) : \"N/A\" }\n];",
+        "outputs": 4,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 780,
+        "wires": [
+            [
+                "m4t2"
+            ],
+            [
+                "m4t3"
+            ],
+            [
+                "m4t4"
+            ],
+            [
+                "c918015fc9c7df71"
+            ]
+        ]
+    },
+    {
+        "id": "a3a3109b6ca0def8",
+        "type": "http in",
+        "z": "m4tab1",
+        "name": "",
+        "url": "/readings",
+        "method": "post",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 120,
+        "y": 220,
+        "wires": [
+            [
+                "m4f1"
+            ]
+        ]
+    },
+    {
+        "id": "c820534bbd4707f7",
+        "type": "http response",
+        "z": "m4tab1",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 550,
+        "y": 440,
+        "wires": []
+    },
+    {
+        "id": "5d02b22744214542",
+        "type": "link in",
+        "z": "m4tab1",
+        "name": "Analysis in",
+        "links": [
+            "d36ca965c593676d"
+        ],
+        "x": 165,
+        "y": 780,
+        "wires": [
+            [
+                "m4f6"
+            ]
+        ]
+    },
+    {
+        "id": "451bccda07160538",
+        "type": "link in",
+        "z": "m4tab1",
+        "name": "Alerts in",
+        "links": [
+            "4e560e273e555010"
+        ],
+        "x": 175,
+        "y": 960,
+        "wires": [
+            [
+                "m4f11"
+            ]
+        ]
+    },
+    {
         "id": "m4t1",
         "type": "ui-text",
         "z": "m4tab1",
@@ -508,27 +451,6 @@
         "x": 730,
         "y": 640,
         "wires": []
-    },
-    {
-        "id": "m4f6",
-        "type": "function",
-        "z": "m4tab1",
-        "name": "Split analysis",
-        "func": "const a = msg.payload;\nreturn [\n    { payload: \"RM \" + Number(a.cost).toFixed(2) },\n    { payload: a.peakHour },\n    { payload: a.tip }\n];",
-        "outputs": 3,
-        "x": 380,
-        "y": 780,
-        "wires": [
-            [
-                "m4t2"
-            ],
-            [
-                "m4t3"
-            ],
-            [
-                "m4t4"
-            ]
-        ]
     },
     {
         "id": "m4t2",
@@ -597,72 +519,6 @@
         "wires": []
     },
     {
-        "id": "m4f7",
-        "type": "function",
-        "z": "m4tab1",
-        "name": "Read alert",
-        "func": "msg.payload = msg.payload.message;\nreturn msg;",
-        "outputs": 1,
-        "x": 370,
-        "y": 900,
-        "wires": [
-            [
-                "m4t5"
-            ]
-        ]
-    },
-    {
-        "id": "m4t5",
-        "type": "ui-text",
-        "z": "m4tab1",
-        "group": "m4g4",
-        "order": 1,
-        "width": 6,
-        "height": 1,
-        "name": "Latest (sample)",
-        "label": "Latest (sample)",
-        "format": "{{msg.payload}}",
-        "layout": "row-spread",
-        "style": false,
-        "font": "",
-        "fontSize": 16,
-        "color": "#717171",
-        "wrapText": true,
-        "className": "",
-        "x": 590,
-        "y": 900,
-        "wires": []
-    },
-    {
-        "id": "a3a3109b6ca0def8",
-        "type": "http in",
-        "z": "m4tab1",
-        "name": "",
-        "url": "/readings",
-        "method": "post",
-        "upload": false,
-        "skipBodyParsing": false,
-        "swaggerDoc": "",
-        "x": 120,
-        "y": 160,
-        "wires": [
-            [
-                "m4f1"
-            ]
-        ]
-    },
-    {
-        "id": "c820534bbd4707f7",
-        "type": "http response",
-        "z": "m4tab1",
-        "name": "",
-        "statusCode": "",
-        "headers": {},
-        "x": 550,
-        "y": 440,
-        "wires": []
-    },
-    {
         "id": "f0fdcd5fded31569",
         "type": "ui-text",
         "z": "m4tab1",
@@ -687,15 +543,269 @@
         "wires": []
     },
     {
-        "id": "5d02b22744214542",
+        "id": "m4ch",
+        "type": "ui-chart",
+        "z": "m4tab1",
+        "group": "m4g2",
+        "name": "Watts chart",
+        "label": "Watts by appliance",
+        "order": 1,
+        "chartType": "line",
+        "category": "topic",
+        "categoryType": "msg",
+        "xAxisLabel": "",
+        "xAxisProperty": "time",
+        "xAxisPropertyType": "msg",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "Watts",
+        "yAxisProperty": "payload",
+        "yAxisPropertyType": "msg",
+        "ymin": "0",
+        "ymax": "",
+        "bins": 10,
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "circle",
+        "pointRadius": 3,
+        "showLegend": true,
+        "removeOlder": "0",
+        "removeOlderUnit": "60",
+        "removeOlderPoints": "180",
+        "colors": [
+            "#0095ff",
+            "#ff7f0e",
+            "#2ca02c",
+            "#a347e1",
+            "#d62728",
+            "#ff9896",
+            "#9467bd",
+            "#c5b0d5",
+            "#ff0000"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": 8,
+        "height": 6,
+        "className": "",
+        "interpolation": "linear",
+        "x": 910,
+        "y": 380,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "m4ga",
+        "type": "ui-gauge",
+        "z": "m4tab1",
+        "name": "Total now",
+        "group": "m4g1",
+        "order": 1,
+        "value": "payload",
+        "valueType": "msg",
+        "width": 4,
+        "height": 4,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "Total power now",
+        "alwaysShowTitle": false,
+        "units": "W",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": "0",
+                "color": "#5cd65c",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "1500",
+                "color": "#ffc800",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "3000",
+                "color": "#ea5353",
+                "text": "",
+                "textType": "label"
+            }
+        ],
+        "min": 0,
+        "max": "4000",
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 900,
+        "y": 320,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "m4s1",
+        "type": "sqlite",
+        "z": "m4tab1",
+        "mydb": "7f9c240bb121e2a6",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "readings.db",
+        "x": 1090,
+        "y": 80,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "m4s2",
+        "type": "sqlite",
+        "z": "m4tab1",
+        "mydb": "7f9c240bb121e2a6",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "readings.db",
+        "x": 370,
+        "y": 580,
+        "wires": [
+            [
+                "m4d2"
+            ]
+        ]
+    },
+    {
+        "id": "m4s3",
+        "type": "sqlite",
+        "z": "m4tab1",
+        "mydb": "7f9c240bb121e2a6",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "readings.db",
+        "x": 340,
+        "y": 700,
+        "wires": [
+            [
+                "m4f5"
+            ]
+        ]
+    },
+    {
+        "id": "c918015fc9c7df71",
+        "type": "ui-text",
+        "z": "m4tab1",
+        "group": "m4g3",
+        "order": 0,
+        "width": 0,
+        "height": 0,
+        "name": "Estimated 30-day cost (RM)",
+        "label": "Estimated 30-day cost (RM)",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 640,
+        "y": 900,
+        "wires": []
+    },
+    {
+        "id": "m4n1",
         "type": "link in",
         "z": "m4tab1",
-        "name": "Analysis in",
-        "links": [
-            "d36ca965c593676d"
-        ],
-        "x": 165,
-        "y": 780,
+        "name": "M4 Storage in",
+        "links": [],
+        "x": 305,
+        "y": 140,
+        "wires": [
+            [
+                "m4f2"
+            ]
+        ]
+    },
+    {
+        "id": "m4n2",
+        "type": "link in",
+        "z": "m4tab1",
+        "name": "M4 Live readings in",
+        "links": [],
+        "x": 765,
+        "y": 240,
+        "wires": [
+            [
+                "m4f9"
+            ]
+        ]
+    },
+    {
+        "id": "m4f9",
+        "type": "function",
+        "z": "m4tab1",
+        "name": "Split live readings",
+        "func": "const { totalWatts, readings } = msg.payload;\nreturn [\n    { payload: totalWatts },\n    readings.map(r => ({\n        topic: r.appliance,\n        time: Date.parse(r.timestamp),\n        payload: r.watts\n    }))\n];",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 890,
+        "y": 240,
+        "wires": [
+            [
+                "m4ga"
+            ],
+            [
+                "m4ch"
+            ]
+        ]
+    },
+    {
+        "id": "m4n3",
+        "type": "link in",
+        "z": "m4tab1",
+        "name": "M4 Analysis status in",
+        "links": [],
+        "x": 45,
+        "y": 860,
+        "wires": [
+            [
+                "m4f10"
+            ]
+        ]
+    },
+    {
+        "id": "m4f10",
+        "type": "function",
+        "z": "m4tab1",
+        "name": "Only if unavailable",
+        "func": "// Split analysis shows \"Unavailable\" when there is no cost.\nreturn msg.payload.available === false ? { payload: {} } : null;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 250,
+        "y": 860,
         "wires": [
             [
                 "m4f6"
@@ -703,25 +813,250 @@
         ]
     },
     {
-        "id": "451bccda07160538",
-        "type": "link in",
+        "id": "m4f11",
+        "type": "function",
         "z": "m4tab1",
-        "name": "Alerts in",
-        "links": [
-            "4e560e273e555010"
-        ],
-        "x": 165,
-        "y": 900,
+        "name": "Sort alerts",
+        "func": "// One text box for each rule, so alerts do not replace each other.\nconst rules = [\"household\", \"aircon\", \"lights\"];\nconst text = { payload: msg.payload.message };\nreturn rules.map(rule => rule === msg.payload.rule ? text : null);",
+        "outputs": 3,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 370,
+        "y": 960,
         "wires": [
             [
-                "m4f7"
+                "m4t6"
+            ],
+            [
+                "m4t7"
+            ],
+            [
+                "m4t8"
             ]
         ]
+    },
+    {
+        "id": "m4t6",
+        "type": "ui-text",
+        "z": "m4tab1",
+        "group": "m4g4",
+        "order": 2,
+        "width": "6",
+        "height": "1",
+        "name": "",
+        "label": "Household",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "x": 630,
+        "y": 960,
+        "wires": []
+    },
+    {
+        "id": "m4t7",
+        "type": "ui-text",
+        "z": "m4tab1",
+        "group": "m4g4",
+        "order": 3,
+        "width": "6",
+        "height": "1",
+        "name": "",
+        "label": "Aircon",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "x": 630,
+        "y": 1000,
+        "wires": []
+    },
+    {
+        "id": "m4t8",
+        "type": "ui-text",
+        "z": "m4tab1",
+        "group": "m4g4",
+        "order": 4,
+        "width": "6",
+        "height": "1",
+        "name": "",
+        "label": "Lights",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "x": 630,
+        "y": 1040,
+        "wires": []
+    },
+    {
+        "id": "m4n4",
+        "type": "link in",
+        "z": "m4tab1",
+        "name": "M4 Configuration status in",
+        "links": [],
+        "x": 85,
+        "y": 1140,
+        "wires": [
+            [
+                "m4f12"
+            ]
+        ]
+    },
+    {
+        "id": "m4f12",
+        "type": "function",
+        "z": "m4tab1",
+        "name": "Show settings",
+        "func": "const { accepted, settings, error } = msg.payload;\nconst inUse = `${settings.powerThresholdW} W, aircon ${settings.airconDurationMin} min, lights ${settings.lightsDurationMin} min`;\nreturn [\n    { payload: inUse },\n    { payload: accepted ? \"OK\" : \"Not saved: \" + error }\n];",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 290,
+        "y": 1140,
+        "wires": [
+            [
+                "m4t9"
+            ],
+            [
+                "m4t10"
+            ]
+        ]
+    },
+    {
+        "id": "m4t9",
+        "type": "ui-text",
+        "z": "m4tab1",
+        "group": "m4g5",
+        "order": 2,
+        "width": "6",
+        "height": "1",
+        "name": "",
+        "label": "In use",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "x": 510,
+        "y": 1120,
+        "wires": []
+    },
+    {
+        "id": "m4t10",
+        "type": "ui-text",
+        "z": "m4tab1",
+        "group": "m4g5",
+        "order": 3,
+        "width": "6",
+        "height": "1",
+        "name": "",
+        "label": "Status",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": true,
+        "className": "",
+        "x": 510,
+        "y": 1160,
+        "wires": []
+    },
+    {
+        "id": "m4fm",
+        "type": "ui-form",
+        "z": "m4tab1",
+        "name": "Alert settings",
+        "group": "m4g5",
+        "label": "",
+        "order": 1,
+        "width": "6",
+        "height": "5",
+        "options": [
+            {
+                "label": "Power limit (W)",
+                "key": "powerThresholdW",
+                "type": "number",
+                "required": true,
+                "rows": null
+            },
+            {
+                "label": "Aircon limit (minutes)",
+                "key": "airconDurationMin",
+                "type": "number",
+                "required": true,
+                "rows": null
+            },
+            {
+                "label": "Lights limit (minutes)",
+                "key": "lightsDurationMin",
+                "type": "number",
+                "required": true,
+                "rows": null
+            }
+        ],
+        "formValue": {
+            "powerThresholdW": "",
+            "airconDurationMin": "",
+            "lightsDurationMin": ""
+        },
+        "payload": "",
+        "submit": "Save",
+        "cancel": "",
+        "resetOnSubmit": true,
+        "topic": "",
+        "topicType": "str",
+        "splitLayout": "",
+        "className": "",
+        "passthru": false,
+        "dropdownOptions": [],
+        "x": 100,
+        "y": 1220,
+        "wires": [
+            [
+                "m4lo"
+            ]
+        ]
+    },
+    {
+        "id": "m4lo",
+        "type": "link out",
+        "z": "m4tab1",
+        "name": "M4 Configuration out",
+        "mode": "link",
+        "links": [],
+        "x": 285,
+        "y": 1220,
+        "wires": []
     },
     {
         "id": "m4i7",
         "type": "inject",
         "z": "m4tab2",
+        "d": true,
         "name": "Every 2 s",
         "props": [
             {
@@ -778,9 +1113,11 @@
             }
         ],
         "repeat": "",
+        "crontab": "",
         "once": false,
         "onceDelay": 0.1,
-        "payload": "{\"cost\":0.75,\"peakHour\":\"21:00\",\"tip\":\"Turn off the TV when nobody is watching\"}",
+        "topic": "",
+        "payload": "{\"error\":\"unavailable\"}",
         "payloadType": "json",
         "x": 360,
         "y": 260,
@@ -801,9 +1138,11 @@
             }
         ],
         "repeat": "",
+        "crontab": "",
         "once": false,
         "onceDelay": 0.1,
-        "payload": "{\"message\":\"Aircon is above 1400 W\"}",
+        "topic": "",
+        "payload": "{\"rule\":\"household\",\"message\":\"Test alert\"}",
         "payloadType": "json",
         "x": 370,
         "y": 340,
@@ -854,22 +1193,6 @@
         "wires": []
     },
     {
-        "id": "2bbd5db2ff62ac3e",
-        "type": "sqlite",
-        "z": "m4tab2",
-        "mydb": "7f9c240bb121e2a6",
-        "sqlquery": "msg.topic",
-        "sql": "",
-        "name": "",
-        "x": 330,
-        "y": 180,
-        "wires": [
-            [
-                "m4f8"
-            ]
-        ]
-    },
-    {
         "id": "d36ca965c593676d",
         "type": "link out",
         "z": "m4tab2",
@@ -896,7 +1219,23 @@
         "wires": []
     },
     {
-        "id": "b045f31162e45317",
+        "id": "2bbd5db2ff62ac3e",
+        "type": "sqlite",
+        "z": "m4tab2",
+        "mydb": "7f9c240bb121e2a6",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "",
+        "x": 330,
+        "y": 180,
+        "wires": [
+            [
+                "m4f8"
+            ]
+        ]
+    },
+    {
+        "id": "95ee906f1c6aa3d6",
         "type": "global-config",
         "env": [],
         "modules": {
