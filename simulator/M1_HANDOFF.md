@@ -1,6 +1,6 @@
 # M1 handoff: appliance simulator
 
-Prepared by M1, 25 December 2026, for M2, M3 and M4. Updated the same day with M3's answers.
+Prepared by M1, 25 December 2026, for M2, M3 and M4. Updated the same day with M3's and M2's answers.
 
 **Status:** finished and tested with the M4 flow and the M2 ingestion flow, each on its own. The two
 flows have not been tested together.
@@ -92,10 +92,10 @@ is now.**
 
 | # | Question | Now | What M1 changes if you decide otherwise | Answer |
 | --- | --- | --- | --- | --- |
-| 1 | Do you confirm the reading format and the two `mode` labels? | As in `interfaces.md` | Field names or request address | |
-| 2 | M2 and M4 both have a flow receiving `/readings`. Which one stays? (with M4) | Works with either | Nothing, if the address and labels stay the same | |
-| 3 | Do you need unusual usage to show alerts, such as an aircon left on all day? | Normal days only | Add an option that creates it | |
-| 4 | Is one reading every 2 simulated minutes enough for alerts? | 2 minutes | Send more often | |
+| 1 | Do you confirm the reading format and the two `mode` labels? | As in `interfaces.md` | Field names or request address | Confirmed (M2, 25 Dec 2026). Keep the four fields and five appliance identifiers. Use `POST /readings?mode=live` (exactly five appliances sharing one timestamp) and `POST /readings?mode=historical` (variable-sized batches). Matches M2's implemented ingestion and routing design. |
+| 2 | M2 and M4 both have a flow receiving `/readings`. Which one stays? (with M4) | Works with either | Nothing, if the address and labels stay the same | M2 proposes retaining M2's HTTP ingestion and validation flow while M4 retains SQLite storage and dashboard rendering. Only one `POST /readings` handler should remain during integration. Final coordinated replacement requires M4's agreement. |
+| 3 | Do you need unusual usage to show alerts, such as an aircon left on all day? | Normal days only | Add an option that creates it | No additional simulator functionality is required. M2 will use configurable thresholds and controlled demonstration scenarios for alert testing. Default household threshold revised to 2,000 W (recovery 1,800 W) to accommodate existing simulated appliance behaviour. |
+| 4 | Is one reading every 2 simulated minutes enough for alerts? | 2 minutes | Send more often | Confirmed. One reading per appliance every 2 simulated minutes is sufficient. M2 uses immediate threshold detection with hysteresis and simulated timestamps for duration tracking. |
 
 ### M3 (answered in the [M3 handoff](../analysis/handoff.md))
 
@@ -116,9 +116,9 @@ is now.**
 
 | # | Question | Now | What M1 changes if you decide otherwise | Answer |
 | --- | --- | --- | --- | --- |
-| 10 | How long is the live demo? | Normal speed shows the evening in about 5 minutes | Speed or start time | |
-| 11 | Are you happy with the appliances and their wattages? | Five appliances, estimated values | Values are easy to change. Adding or renaming an appliance also means changes for M2 and M3 | |
-| 12 | Will everything run on one computer in the demo? | Yes, at `127.0.0.1` | The address, using the `--url` option | |
+| 10 | How long is the live demo? | Normal speed shows the evening in about 5 minutes | Speed or start time | M2: Expects approximately 90–120 seconds for M2's demonstration. Total group demonstration duration remains subject to team agreement. |
+| 11 | Are you happy with the appliances and their wattages? | Five appliances, estimated values | Values are easy to change. Adding or renaming an appliance also means changes for M2 and M3 | M2: Accepts the current five appliances and estimated wattages. No changes required. |
+| 12 | Will everything run on one computer in the demo? | Yes, at `127.0.0.1` | The address, using the `--url` option | M2: Supports running all services on one computer using `127.0.0.1`. |
 
 ## 4. If you change something
 

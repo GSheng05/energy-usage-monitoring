@@ -1,10 +1,11 @@
 # M3 — Analysis Module: Confirmation Checklist
 
-Updated 25 December 2026 against [main at f3d45c7](https://github.com/GSheng05/energy-usage-monitoring/tree/f3d45c7316cab4a959e0df288df6066d157ac515).
+Updated 25 December 2026 against [main at 6982924](https://github.com/GSheng05/energy-usage-monitoring/tree/6982924926ffd94b5a1f667efb16a1a63e67f8b0).
 
-M1 confirmed 5 of 5 items and M4 confirmed 9 of 9. M2's seven analysis integration
-questions remain open. See the [M3 implementation plan](M3_IMPLEMENTATION_PLAN.md)
-for the next steps, including read-only SQLite tests that can start now.
+M1 confirmed 5 of 5 items, M2 confirmed 7 of 7 items and M4 confirmed 9 of 9 items.
+M2's analysis polling flow and shared Node-RED integration are still pending implementation.
+See the [M3 implementation plan](M3_IMPLEMENTATION_PLAN.md) for the next steps, including
+read-only SQLite tests and HTTP service work.
 
 ## 1. Existing interface to retain
 
@@ -64,18 +65,34 @@ See the [M3 handoff](handoff.md) for answers to M1's questions 5-7.
 
 [PR #7](https://github.com/GSheng05/energy-usage-monitoring/pull/7) merged a standalone [intake flow](../node-red/m2/ingestion.json)
 and [tests](../node-red/tests/test_ingestion.py). It validates whole batches and emits
-accepted data via `Validated readings out`. The shared flow still needs wiring to SQLite.
-The intake change does not confirm the following analysis requests.
+accepted data via `Validated readings out`. All seven M2 analysis integration items below
+are now confirmed; M2's polling flow and shared flow integration remain pending implementation.
 
 | Confirm | Proposed decision / question |
 | --- | --- |
-| [ ] Language and transport | M3 uses functional Python and Flask. Node-RED calls a local HTTP API. |
-| [ ] Endpoint | `GET http://127.0.0.1:5000/analysis`, assuming all services run on one machine. |
-| [ ] Refresh interval | Request every 10 real seconds initially. Adjust if needed. |
-| [ ] Flow ownership | M2 implements the HTTP Request flow and routes successful results to M4's existing `Analysis in` link. |
-| [ ] Failure handling | Check HTTP status, display an unavailable status and retry on the next scheduled request. |
-| [ ] Alerts | M2 owns real-time threshold alerts; M3 generates historical consumption insights and saving tips. |
-| [ ] Test data | Disable automatic fake readings before the actual simulator runs. Coordinate clearing old test data from the demo database. |
+| [x] Language and transport | M3 uses functional Python and Flask. Node-RED calls a local HTTP API. |
+| [x] Endpoint | `GET http://127.0.0.1:5000/analysis`, assuming all services run on one machine. |
+| [x] Refresh interval | Request every 10 real seconds initially. Adjust if needed. |
+| [x] Flow ownership | M2 implements the HTTP Request flow and routes successful results to M4's existing `Analysis in` link. |
+| [x] Failure handling | Check HTTP status, display an unavailable status and retry on the next scheduled request. |
+| [x] Alerts | M2 owns real-time threshold alerts; M3 generates historical consumption insights and saving tips. |
+| [x] Test data | Disable automatic fake readings before the actual simulator runs. Coordinate clearing old test data from the demo database. |
+
+**M2 reply (Kee Chun Shang, 25 December 2026):**
+
+| Item | Answer |
+| --- | --- |
+| Language and transport | Confirmed. Functional Python with Flask for the analysis API; Node-RED calls the local HTTP API. |
+| Endpoint | Confirmed. `GET http://127.0.0.1:5000/analysis`, running on one machine. |
+| Refresh interval | Confirmed. Poll every 10 real seconds, skipping overlapping requests and applying a 5-second request timeout. |
+| Flow ownership | Confirmed. M2 owns the HTTP Request flow and forwards validated successful results to M4's `Analysis in` link. |
+| Failure handling | Confirmed. M2 validates HTTP status (`200`, `503`, `500`) and response structure (`cost`, `peakHour`, `tip`, `forecast`), prevents overlapping requests, applies a 5-second timeout, reports unavailable status on HTTP 503, HTTP 500, timeout, connection failure or malformed payload, and retries automatically on the next scheduled interval. Valid zero-cost results remain distinguishable from an unavailable service. |
+| Alerts | Confirmed. M2 owns real-time threshold alerts; M3 owns historical analysis, forecasts and saving tips. |
+| Test data | Confirmed. M2 agrees to coordinate disabling automatic fake readings and preparing isolated demonstration data with M4 before running the simulator. |
+
+**Implementation.** Agreement is complete for all seven M2 items (see also the [M2 handoff](../node-red/M2_CONFIRMATIONS.md)).
+M2's standalone intake flow is merged ([PR #7](https://github.com/GSheng05/energy-usage-monitoring/pull/7)) and routing is
+implemented and tested locally. M2's analysis polling flow and shared `flows.json` wiring are still pending implementation.
 
 ### M4 — Database and dashboard
 
@@ -121,8 +138,10 @@ The forecast widget, fourth output and unavailable state are still pending.
 
 ## 3. Analysis API contract
 
-M4 agreed to the four output fields. The endpoint, polling interval, HTTP status handling
-and exact empty response remain proposals for M2 review.
+M4 agreed to the four output fields, and M2 confirmed M3's proposed endpoint, 10-second
+real-time polling interval, HTTP status handling and empty-dataset semantics on 25 December 2026
+(with a 5-second request timeout and overlapping-request prevention as M2 implementation decisions).
+Implementation of M3's Flask service and M2's polling flow remains pending.
 
 ```http
 GET http://127.0.0.1:5000/analysis
@@ -139,6 +158,17 @@ Example success response with illustrative values:
 }
 ```
 
+Confirmed empty-dataset response semantics (equivalent descriptive no-data tip wording is acceptable):
+
+```json
+{
+  "cost": 0,
+  "peakHour": "N/A",
+  "tip": "No readings available",
+  "forecast": null
+}
+```
+
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `cost` | number | Accumulated electricity cost for the latest simulated day in RM. |
@@ -146,9 +176,10 @@ Example success response with illustrative values:
 | `tip` | string | One prioritised, data-driven saving recommendation. |
 | `forecast` | number or null | Estimated cost in RM for the next 30 simulated days. Null means insufficient complete historical data. |
 
-- HTTP 200: analysis succeeded. An empty dataset returns zero cost, N/A peak hour, a no-data tip and null forecast.
-- HTTP 503: database or analysis dependency unavailable. Node-RED should show an unavailable status.
-- HTTP 500: unexpected server failure. Do not pass error payloads to the normal dashboard formatter.
+- HTTP 200: validate and forward successful results. An empty dataset returns zero cost, `"N/A"` peak hour, a no-data tip and `null` forecast; a valid zero-cost result must remain distinguishable from an unavailable analysis service.
+- HTTP 503: database or analysis dependency unavailable. M2 displays an unavailable status and retries on the next scheduled interval.
+- HTTP 500: unexpected server failure. M2 displays an unavailable status without passing error payloads to the normal dashboard formatter, and retries on the next scheduled interval.
+- Timeout or connection failure: M2 displays an unavailable status (5-second timeout, skipping overlapping polls) and retries automatically on the next scheduled interval.
 
 ## 4. Integration checks by owner
 
@@ -161,10 +192,8 @@ Example success response with illustrative values:
 
 ### M2
 
-- **Agreed by M3** — Keep simulator ingestion separate from the Python analysis service.
-- **Please confirm** — Review the seven open items in section 2, including polling, failure
-  handling and ownership. Coordinate with M4 to keep one active `POST /readings` handler,
-  connect validated data to storage and disable automatic fake readings for the demo.
+- **M2 confirmation (25 December 2026)** — M2 accepts M3's seven proposed integration decisions in section 2 (including keeping simulator ingestion separate from the Python analysis service and polling every 10 real seconds) and confirms the proposed section 3 API response contract (including unavailable status handling and valid zero-cost distinction). The five-second request timeout and overlapping-request prevention are M2 implementation decisions.
+- **Integration pending** — M2 polling and shared flow integration remain pending implementation; M2 will coordinate with M4 to keep one active `POST /readings` handler, connect validated batches to storage and disable automatic fake readings for the demo.
 
 ### M4
 
@@ -182,7 +211,7 @@ Example success response with illustrative values:
 | Owner | Evidence | Status on 25 December 2026 |
 | --- | --- | --- |
 | M1 | [PR #3](https://github.com/GSheng05/energy-usage-monitoring/pull/3), 24 December | All five agreed. Simulator merged in PR #8. Combined flow test pending. |
-| M2 | [PR #7](https://github.com/GSheng05/energy-usage-monitoring/pull/7) | Intake merged. Analysis polling and shared flow integration pending. |
+| M2 | [PR #7](https://github.com/GSheng05/energy-usage-monitoring/pull/7), 25 December | All seven agreed. Intake merged; routing tested locally. Analysis polling and shared flow integration pending. |
 | M3 | [PR #5](https://github.com/GSheng05/energy-usage-monitoring/pull/5) | Session 1 merged. Session 2 implemented locally. Demo settings remain configurable proposals. |
 | M4 | [PR #6](https://github.com/GSheng05/energy-usage-monitoring/pull/6), 24 December | All nine agreed. Dashboard changes pending. |
 
