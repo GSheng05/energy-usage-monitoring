@@ -89,7 +89,9 @@
         "z": "m2tab_ingestion",
         "name": "Validated readings out",
         "mode": "link",
-        "links": [],
+        "links": [
+            "m2_rt_validated_in"
+        ],
         "x": 940,
         "y": 200,
         "wires": []

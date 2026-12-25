@@ -1,0 +1,90 @@
+[
+    {
+        "id": "m2tab_aggregation",
+        "type": "tab",
+        "label": "M2 - Aggregation",
+        "disabled": false,
+        "info": "M2 stateless household power aggregation.\nAggregates each complete five-appliance live batch once to prevent false intermediate household totals, emitting identical isolated snapshots to 'Live readings out' and 'Alert processing out'."
+    },
+    {
+        "id": "m2_agg_live_in",
+        "type": "link in",
+        "z": "m2tab_aggregation",
+        "name": "Live processing in",
+        "links": [
+            "m2_rt_live_out"
+        ],
+        "x": 150,
+        "y": 160,
+        "wires": [
+            [
+                "m2_agg_compute_total"
+            ]
+        ]
+    },
+    {
+        "id": "m2_agg_compute_total",
+        "type": "function",
+        "z": "m2tab_aggregation",
+        "name": "Aggregate household power",
+        "func": "// Strictly stateless complete-batch household power aggregation (M2-04).\n// Summing all five appliances for the same simulated timestamp in one pass\n// prevents false intermediate totals that occur when per-reading accumulators\n// mix an updated appliance (e.g. kettle ON) with a stale reading (e.g. aircon\n// not yet updated to OFF) within the same tick.\nconst LIVE_BATCH_SIZE = 5;\n\nfunction isPlainObject(value) {\n    return value !== null && typeof value === \"object\" && !Array.isArray(value);\n}\n\nfunction buildDiagnostic(reason) {\n    return {\n        payload: {\n            event: \"m2_aggregation_contract_violation\",\n            reason: reason,\n            mode: typeof msg.mode === \"string\" ? msg.mode : typeof msg.mode,\n            readingCount: typeof msg.readingCount === \"number\" ? msg.readingCount : typeof msg.readingCount,\n            payloadLength: Array.isArray(msg.payload) ? msg.payload.length : null\n        }\n    };\n}\n\nfunction rejectInternal(reason) {\n    node.warn(\"M2 aggregation rejected internal message: \" + reason);\n    return [null, buildDiagnostic(reason)];\n}\n\ntry {\n    // Lightweight internal contract checks (upstream M2-02/M2-03 handle full schema & routing).\n    if (msg.mode !== \"live\") {\n        return rejectInternal(\"Aggregation accepts only 'live' mode batches\");\n    }\n    if (!Array.isArray(msg.payload) || msg.payload.length !== LIVE_BATCH_SIZE) {\n        return rejectInternal(\"Live aggregation batch must contain exactly 5 readings\");\n    }\n    if (typeof msg.readingCount !== \"number\" || !Number.isInteger(msg.readingCount) || msg.readingCount !== msg.payload.length) {\n        return rejectInternal(\"Internal readingCount must match payload array length\");\n    }\n\n    const readings = msg.payload;\n    let batchTimestamp = null;\n\n    for (let i = 0; i < readings.length; i++) {\n        const r = readings[i];\n        if (!isPlainObject(r)) {\n            return rejectInternal(\"Reading at index \" + i + \" must be a JSON object\");\n        }\n        if (typeof r.timestamp !== \"string\" || r.timestamp.length === 0) {\n            return rejectInternal(\"Reading at index \" + i + \" is missing a valid timestamp\");\n        }\n        if (batchTimestamp === null) {\n            batchTimestamp = r.timestamp;\n        } else if (r.timestamp !== batchTimestamp) {\n            return rejectInternal(\"All readings in a live aggregation batch must share one timestamp\");\n        }\n        if (typeof r.watts !== \"number\" || !Number.isFinite(r.watts) || r.watts < 0) {\n            return rejectInternal(\"Reading at index \" + i + \" must have finite non-negative watts\");\n        }\n    }\n\n    // Compute instantaneous total power from current batch watts only (never energy_kwh).\n    const rawTotal = readings.reduce((sum, reading) => sum + reading.watts, 0);\n    if (!Number.isFinite(rawTotal)) {\n        return rejectInternal(\"Aggregated household totalWatts is not finite\");\n    }\n\n    // Shallow-copy reading objects to preserve exact fields/order without mutating input.\n    const preservedReadings = readings.map(r => Object.assign({}, r));\n    const totalWatts = rawTotal === 0 ? 0 : rawTotal;\n\n    // Wiring output 1 to both Link Out nodes uses Node-RED's built-in message cloning\n    // so downstream mutations on one branch cannot affect the other.\n    const aggregatedMsg = {\n        payload: {\n            timestamp: batchTimestamp,\n            readings: preservedReadings,\n            totalWatts: totalWatts\n        }\n    };\n\n    return [aggregatedMsg, null];\n} catch (_err) {\n    return rejectInternal(\"Unexpected error during household power aggregation\");\n}",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 160,
+        "wires": [
+            [
+                "m2_agg_live_readings_out",
+                "m2_agg_alert_out"
+            ],
+            [
+                "m2_agg_diag_debug"
+            ]
+        ]
+    },
+    {
+        "id": "m2_agg_live_readings_out",
+        "type": "link out",
+        "z": "m2tab_aggregation",
+        "name": "Live readings out",
+        "mode": "link",
+        "links": [],
+        "x": 740,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "m2_agg_alert_out",
+        "type": "link out",
+        "z": "m2tab_aggregation",
+        "name": "Alert processing out",
+        "mode": "link",
+        "links": [
+            "m2_hal_input"
+        ],
+        "x": 740,
+        "y": 180,
+        "wires": []
+    },
+    {
+        "id": "m2_agg_diag_debug",
+        "type": "debug",
+        "z": "m2tab_aggregation",
+        "name": "Aggregation contract diagnostics",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 750,
+        "y": 240,
+        "wires": []
+    }
+]

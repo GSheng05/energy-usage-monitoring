@@ -1,0 +1,123 @@
+[
+    {
+        "id": "m2tab_routing",
+        "type": "tab",
+        "label": "M2 - Routing",
+        "disabled": false,
+        "info": "M2 deterministic event-driven routing of validated reading batches.\nRoutes both live and historical batches to 'Storage out', and live batches only to 'Live processing out'."
+    },
+    {
+        "id": "m2_rt_validated_in",
+        "type": "link in",
+        "z": "m2tab_routing",
+        "name": "Validated readings in",
+        "links": [
+            "m2_ing_validated_out"
+        ],
+        "x": 150,
+        "y": 160,
+        "wires": [
+            [
+                "m2_rt_validate_contract"
+            ]
+        ]
+    },
+    {
+        "id": "m2_rt_validate_contract",
+        "type": "function",
+        "z": "m2tab_routing",
+        "name": "Validate internal contract",
+        "func": "// Lightweight internal contract guard for batches arriving from M2 - Ingestion.\n// Does not duplicate M2-02 per-record schema validation.\nconst LIVE_BATCH_SIZE = 5;\n\nfunction buildDiagnostic(reason) {\n    const payloadType = Array.isArray(msg.payload)\n        ? \"array\"\n        : (msg.payload === null ? \"null\" : typeof msg.payload);\n    return {\n        payload: {\n            event: \"m2_routing_contract_violation\",\n            reason: reason,\n            mode: typeof msg.mode === \"string\" ? msg.mode : typeof msg.mode,\n            readingCount: typeof msg.readingCount === \"number\" ? msg.readingCount : typeof msg.readingCount,\n            payloadType: payloadType,\n            payloadLength: Array.isArray(msg.payload) ? msg.payload.length : null\n        }\n    };\n}\n\nfunction rejectInternal(reason) {\n    node.warn(\"M2 routing rejected internal message: \" + reason);\n    return [null, buildDiagnostic(reason)];\n}\n\ntry {\n    if (msg.mode !== \"live\" && msg.mode !== \"historical\") {\n        return rejectInternal(\"Internal message mode must be 'live' or 'historical'\");\n    }\n    if (!Array.isArray(msg.payload) || msg.payload.length === 0) {\n        return rejectInternal(\"Internal message payload must be a non-empty array\");\n    }\n    if (typeof msg.readingCount !== \"number\" || !Number.isInteger(msg.readingCount) || msg.readingCount !== msg.payload.length) {\n        return rejectInternal(\"Internal message readingCount must match payload length\");\n    }\n    if (msg.mode === \"live\" && msg.payload.length !== LIVE_BATCH_SIZE) {\n        return rejectInternal(\"Live internal batch must contain exactly 5 readings\");\n    }\n\n    // Forward a clean contract object with no HTTP request/response/header/cookie properties.\n    return [\n        {\n            payload: msg.payload,\n            mode: msg.mode,\n            readingCount: msg.readingCount\n        },\n        null\n    ];\n} catch (_err) {\n    return rejectInternal(\"Unexpected error validating internal routing contract\");\n}",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 160,
+        "wires": [
+            [
+                "m2_rt_mode_switch"
+            ],
+            [
+                "m2_rt_diag_debug"
+            ]
+        ]
+    },
+    {
+        "id": "m2_rt_mode_switch",
+        "type": "switch",
+        "z": "m2tab_routing",
+        "name": "Route by mode",
+        "property": "mode",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "eq",
+                "v": "live",
+                "vt": "str"
+            },
+            {
+                "t": "eq",
+                "v": "historical",
+                "vt": "str"
+            }
+        ],
+        "checkall": "false",
+        "repair": false,
+        "outputs": 2,
+        "x": 640,
+        "y": 140,
+        "wires": [
+            [
+                "m2_rt_storage_out",
+                "m2_rt_live_out"
+            ],
+            [
+                "m2_rt_storage_out"
+            ]
+        ]
+    },
+    {
+        "id": "m2_rt_storage_out",
+        "type": "link out",
+        "z": "m2tab_routing",
+        "name": "Storage out",
+        "mode": "link",
+        "links": [],
+        "x": 900,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "m2_rt_live_out",
+        "type": "link out",
+        "z": "m2tab_routing",
+        "name": "Live processing out",
+        "mode": "link",
+        "links": [
+            "m2_agg_live_in"
+        ],
+        "x": 900,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "m2_rt_diag_debug",
+        "type": "debug",
+        "z": "m2tab_routing",
+        "name": "Routing contract diagnostics",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 670,
+        "y": 220,
+        "wires": []
+    }
+]
