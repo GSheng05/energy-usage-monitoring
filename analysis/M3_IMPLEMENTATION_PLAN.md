@@ -2,9 +2,9 @@
 
 Updated 25 December 2026 for [main at 1055155](https://github.com/GSheng05/energy-usage-monitoring/tree/1055155eea87a3e99e97f9407459baabefe4435c).
 
-**Phases 9 and 9B are implemented and locally verified.** [PR #11](https://github.com/GSheng05/energy-usage-monitoring/pull/11) merged the pipeline and read-only SQLite loader.
+**Phases 9, 9B and 10A are implemented and locally verified.** [PR #11](https://github.com/GSheng05/energy-usage-monitoring/pull/11) merged the pipeline and read-only SQLite loader.
 [PR #12](https://github.com/GSheng05/energy-usage-monitoring/pull/12) confirmed all seven M2 decisions and the [analysis API contract](M3_CONFIRMATIONS.md#3-analysis-api-contract).
-Phase 10A can proceed with M2 in isolation. Phase 10B depends on M4 and M2 wiring the shared dashboard.
+Phase 10A passed on M3's machine using M2's existing polling tab. Phase 10B depends on M4 and M2 wiring the shared dashboard.
 
 [PR #10](https://github.com/GSheng05/energy-usage-monitoring/pull/10) added weekend appliance schedules and recorded M3's
 answers in [M1's handoff](../simulator/M1_HANDOFF.md#weekends). The four reading
@@ -18,7 +18,7 @@ forecast. No separate weekend calculation is required.
 | 2 | 4–6 | Complete | Peak hour, one tip and 30-day forecast |
 | 3 | 7 | Complete | Pure calculation pipeline and four-field response tests |
 | 4 | 8A–8B | Complete | Read-only SQLite loader and database-to-result tests |
-| 5 | 9, 9B, 10A, 10B | 9 and 9B verified, 10A ready, 10B awaiting shared wiring | HTTP service, Python setup and end-to-end checks |
+| 5 | 9, 9B, 10A, 10B | 9, 9B and 10A verified, 10B awaiting shared wiring | HTTP service, Python setup and end-to-end checks |
 | 6 | 11 | Document as work progresses | Handoff, report and demo |
 
 All paths below are relative to `analysis/` unless noted. Use Python 3.10+, standard-library
@@ -174,20 +174,42 @@ Each member should create the environment in their own checkout using the
 Do not distribute the test environment or commit it. No analysis logic,
 simulator code, database schema or API contract changed.
 
-### Phase 10A - Standalone M2 and M3 polling test (ready)
+### Phase 10A - Standalone M2 and M3 polling test (locally verified)
 
 - [x] M2 delivered seven staging flows through PRs #7, #13 and
   [#14](https://github.com/GSheng05/energy-usage-monitoring/pull/14),
   including [analysis polling](../node-red/m2/analysis_polling.json).
 - [x] M3 verified that M2's response validator accepts populated and empty
   Flask results and reports a missing database as unavailable.
-- [ ] **M2 and M3** run the polling tab in an isolated Node-RED runtime
+- [x] Run M2's polling tab in an isolated Node-RED runtime
   against the real Flask service on the same computer. Use a test database
   and inspect both outputs without editing the shared `flows.json`.
-- [ ] Check startup and 10-second polling, the five-second timeout and
+- [x] Check startup and 10-second polling, the five-second timeout and
   overlap protection. Compare each successful four-field result with
   `GET /analysis` using unchanged readings. Verify separate availability
   status, no data output on failure and recovery after restarting Flask.
+- [x] Add a repeatable [integration test](../node-red/tests/test_flask_integration.py)
+  and [setup instructions](README.md#session-5---standalone-node-red-integration-phase-10a).
+  Exercise complete, incomplete, empty and zero-use datasets, HTTP 503,
+  HTTP 500, malformed JSON, timeout and connection refusal. Record the
+  results in [handoff](handoff.md#phase-10a---m2-and-m3-standalone-test).
+
+M3's local test on 25 December 2026 used Python 3.13.3, Flask 3.1.3,
+Node.js 22.13.0 and Node-RED 5.0.12. The test reused the existing M2 runtime
+and capture helpers with short readiness probes, and the production
+polling settings were unchanged. Seven successful responses matched both
+the direct pipeline and the real Flask GET. The 14,755-row test fixture
+returned RM3.00, `00:00`, an air-conditioner tip and RM120.00 forecast.
+Scheduled intervals were 9.990 and 10.018 seconds; direct GETs for the
+full fixture took 0.249-0.323 seconds. The slow response timed out after
+5.068 seconds, a manual overlapping trigger was skipped, and all five
+failure scenarios emitted only unavailable status and diagnostics.
+Restarting Flask restored the result automatically on the next poll.
+All 132 analysis and 42 simulator regression tests passed.
+
+The test used disposable data and flows, not a deployed dashboard.
+M2 can repeat it with the documented command. No production service,
+calculation or polling logic needed changing.
 
 ### Phase 10B - Shared integration with M1, M2 and M4
 
