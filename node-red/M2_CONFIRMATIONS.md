@@ -196,16 +196,29 @@ Example alert payload (using the 3,730 W controlled test batch against the 2,000
 
 **Awaiting M4 confirmation before merging M2 flows into shared [flows.json](flows.json):**
 
-- [ ] **1. HTTP ingestion ownership:** Transfer ownership of `POST /readings` input, validation and HTTP response handling to M2.
-- [ ] **2. Retire duplicate route:** Retire M4's existing `POST /readings` handler (`a3a3109b6ca0def8`, `m4f1`, `c820534bbd4707f7`) in the same coordinated edit so only one `POST /readings` handler remains active.
-- [ ] **3. SQLite storage input:** Wire M4's `Prepare insert` (`m4f2`) behind a new `Storage in` Link In node receiving complete validated reading arrays from `M2 Storage out`.
-- [ ] **4. Precomputed household totals:** Wire a new `Live readings in` Link In node receiving `{timestamp, readings, totalWatts}` from `M2 Live readings out`; feed `totalWatts` directly to the `Total now` gauge (`m4ga`), split `readings` for `Watts chart` (`m4ch`), and bypass `Total watts` (`m4f3`).
-- [ ] **5. Alert and recovery display:** Retain `Alerts in` (`451bccda07160538`) and display both `active` and `recovered` notifications (M2 preserves `msg.payload.message` for compatibility with `Read alert` `m4f7`).
-- [ ] **6. Threshold controls:** Provide three configurable dashboard controls (`powerThresholdW`, `airconDurationMin`, `lightsDurationMin`) sending updates via `M4 Configuration out`.
-- [ ] **7. Configuration acknowledgement:** Wire `M4 Configuration status in` to display effective settings and validation errors from `M2 Configuration status out` at startup and after edits, without feeding status messages back as edits.
-- [ ] **8. Analysis availability status:** Wire `M4 Analysis status in` to display `Unavailable` when `{"available": false}` arrives from `M2 Analysis status out`, keeping valid `RM 0.00` distinct and preventing error payloads from reaching `Split analysis` (`m4f6`).
-- [ ] **9. Disable automatic fake readings:** Disable `Every 2 s` (`m4i7` on `Test data`) and start from an isolated/clean `readings.db` before running M1's simulator.
-- [ ] **10. Coordinated `flows.json` editing:** Agree on one editor at a time when integrating M2 tabs and M4 dashboard updates into shared [flows.json](flows.json).
+- [x] **1. HTTP ingestion ownership:** Transfer ownership of `POST /readings` input, validation and HTTP response handling to M2.
+- [x] **2. Retire duplicate route:** Retire M4's existing `POST /readings` handler (`a3a3109b6ca0def8`, `m4f1`, `c820534bbd4707f7`) in the same coordinated edit so only one `POST /readings` handler remains active.
+- [x] **3. SQLite storage input:** Wire M4's `Prepare insert` (`m4f2`) behind a new `Storage in` Link In node receiving complete validated reading arrays from `M2 Storage out`.
+- [x] **4. Precomputed household totals:** Wire a new `Live readings in` Link In node receiving `{timestamp, readings, totalWatts}` from `M2 Live readings out`; feed `totalWatts` directly to the `Total now` gauge (`m4ga`), split `readings` for `Watts chart` (`m4ch`), and bypass `Total watts` (`m4f3`).
+- [x] **5. Alert and recovery display:** Retain `Alerts in` (`451bccda07160538`) and display both `active` and `recovered` notifications (M2 preserves `msg.payload.message` for compatibility with `Read alert` `m4f7`).
+- [x] **6. Threshold controls:** Provide three configurable dashboard controls (`powerThresholdW`, `airconDurationMin`, `lightsDurationMin`) sending updates via `M4 Configuration out`.
+- [x] **7. Configuration acknowledgement:** Wire `M4 Configuration status in` to display effective settings and validation errors from `M2 Configuration status out` at startup and after edits, without feeding status messages back as edits.
+- [x] **8. Analysis availability status:** Wire `M4 Analysis status in` to display `Unavailable` when `{"available": false}` arrives from `M2 Analysis status out`, keeping valid `RM 0.00` distinct and preventing error payloads from reaching `Split analysis` (`m4f6`).
+- [x] **9. Disable automatic fake readings:** Disable `Every 2 s` (`m4i7` on `Test data`) and start from an isolated/clean `readings.db` before running M1's simulator.
+- [x] **10. Coordinated `flows.json` editing:** Agree on one editor at a time when integrating M2 tabs and M4 dashboard updates into shared [flows.json](flows.json).
+
+**M4 reply (Doris, 25 December 2026):** Confirmed all ten items. The dashboard side is not built yet.
+
+| Item | Answer |
+| --- | --- |
+| 1-2. `POST /readings` | Yes, M2 takes over. Remove my old handler in the same edit that adds the M2 flows. |
+| 3. Storage | Yes, I will add `M4 Storage in` before `Prepare insert`. |
+| 4. Live totals | Yes, I will use `totalWatts` for the gauge and split `readings` for the chart only. |
+| 5. Alerts | Yes, I will show active and recovered messages, with household, aircon and lights visible together. |
+| 6-7. Settings | Yes, I will add the three controls, and show the current settings and any error. |
+| 8. Analysis status | Yes, I will show "Unavailable" when `available` is false, and add the forecast box. |
+| 9. Fake readings | Yes, I will disable `Every 2 s`. We start the demo with a clean `readings.db`. |
+| 10. Editing `flows.json` | Yes, one editor at a time. I will edit first and upload the dashboard side. Please wait for my message, then import the M2 tabs and connect the links. |
 
 ### Proposed Link node interfaces
 
