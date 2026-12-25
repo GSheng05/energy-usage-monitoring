@@ -1,4 +1,4 @@
-"""Automated integration tests for M2 analysis API polling and availability status (M2-08).
+"""Automated integration tests for analysis API polling and availability status.
 
 Runs all seven real Node-RED staging flows (``ingestion.json``, ``routing.json``,
 ``aggregation.json``, ``household_alerts.json``, ``prolonged_usage.json``,
@@ -36,13 +36,13 @@ from typing import Any
 
 
 NODE_RED_DIR = Path(__file__).resolve().parents[1]
-INGESTION_FLOW_PATH = NODE_RED_DIR / "m2" / "ingestion.json"
-ROUTING_FLOW_PATH = NODE_RED_DIR / "m2" / "routing.json"
-AGGREGATION_FLOW_PATH = NODE_RED_DIR / "m2" / "aggregation.json"
-HOUSEHOLD_ALERTS_FLOW_PATH = NODE_RED_DIR / "m2" / "household_alerts.json"
-PROLONGED_FLOW_PATH = NODE_RED_DIR / "m2" / "prolonged_usage.json"
-CONFIGURATION_FLOW_PATH = NODE_RED_DIR / "m2" / "configuration.json"
-ANALYSIS_POLLING_FLOW_PATH = NODE_RED_DIR / "m2" / "analysis_polling.json"
+INGESTION_FLOW_PATH = NODE_RED_DIR / "flows" / "ingestion.json"
+ROUTING_FLOW_PATH = NODE_RED_DIR / "flows" / "routing.json"
+AGGREGATION_FLOW_PATH = NODE_RED_DIR / "flows" / "aggregation.json"
+HOUSEHOLD_ALERTS_FLOW_PATH = NODE_RED_DIR / "flows" / "household_alerts.json"
+PROLONGED_FLOW_PATH = NODE_RED_DIR / "flows" / "prolonged_usage.json"
+CONFIGURATION_FLOW_PATH = NODE_RED_DIR / "flows" / "configuration.json"
+ANALYSIS_POLLING_FLOW_PATH = NODE_RED_DIR / "flows" / "analysis_polling.json"
 NODE_RED_ENTRY = NODE_RED_DIR / "node_modules" / "node-red" / "red.js"
 
 VALID_ANALYSIS: dict[str, Any] = {
@@ -99,7 +99,7 @@ class _ReusableThreadingHTTPServer(ThreadingHTTPServer):
 
 
 class MockAnalysisServer:
-    """Configurable 127.0.0.1 mock server for M3's GET /analysis endpoint."""
+    """Configurable 127.0.0.1 mock server for the analysis service GET /analysis endpoint."""
 
     def __init__(self, port: int | None = None) -> None:
         self.port = port or _find_free_port()
@@ -226,7 +226,7 @@ def _patch_analysis_flow_for_test(
     """Patch only endpoint URL (and optional timeout/repeat) in isolated temp flow copy."""
     patched = json.loads(json.dumps(analysis_nodes))
     for node in patched:
-        if node.get("id") == "m2_anl_prepare" and isinstance(node.get("func"), str):
+        if node.get("id") == "analysis_prepare" and isinstance(node.get("func"), str):
             func = node["func"]
             func = func.replace("http://127.0.0.1:5000/analysis", mock_url)
             if timeout_ms is not None:
@@ -236,7 +236,7 @@ def _patch_analysis_flow_for_test(
                     func,
                 )
             node["func"] = func
-        if disable_auto_poll and node.get("id") == "m2_anl_poll_inject":
+        if disable_auto_poll and node.get("id") == "analysis_poll_inject":
             node["once"] = False
             node["repeat"] = ""
     return patched
@@ -256,7 +256,7 @@ def _build_polling_test_harness(
     response_node_id: str | None = None,
 ) -> list[dict[str, Any]]:
     """Build test-only receivers and triggers inside the isolated temporary runtime."""
-    tab_id = "m2_anl_test_harness_tab"
+    tab_id = "analysis_test_harness_tab"
 
     def _capture_code(bucket_key: str) -> str:
         return "\n".join([
@@ -289,7 +289,7 @@ def _build_polling_test_harness(
     ])
 
     get_events_code = "\n".join([
-        "const g = global.get('m2Config');",
+        "const g = global.get('alertConfig');",
         "msg.statusCode = 200;",
         "msg.headers = { 'content-type': 'application/json; charset=utf-8' };",
         "msg.payload = {",
@@ -346,7 +346,7 @@ def _build_polling_test_harness(
         "const lateMsg = {",
         "    statusCode: spec.statusCode,",
         "    payload: spec.body,",
-        "    m2AnalysisRequestId: spec.requestId",
+        "    analysisRequestId: spec.requestId",
         "};",
         "return [httpReply, lateMsg];",
     ])
@@ -370,20 +370,20 @@ def _build_polling_test_harness(
             "type": "tab",
             "label": "Analysis Polling Test Harness",
             "disabled": False,
-            "info": "Temporary test-only receivers and triggers for M2-08 tests.",
+            "info": "Temporary test-only receivers and triggers for analysis polling tests.",
         },
         {
-            "id": "m2_anl_test_analysis_in",
+            "id": "analysis_test_analysis_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test analysis in",
             "links": [analysis_out_id],
             "x": 150,
             "y": 80,
-            "wires": [["m2_anl_test_analysis_cap"]],
+            "wires": [["analysis_test_analysis_cap"]],
         },
         {
-            "id": "m2_anl_test_analysis_cap",
+            "id": "analysis_test_analysis_cap",
             "type": "function",
             "z": tab_id,
             "name": "Capture analysis out",
@@ -396,17 +396,17 @@ def _build_polling_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_anl_test_status_in",
+            "id": "analysis_test_status_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test status in",
             "links": [status_out_id],
             "x": 150,
             "y": 140,
-            "wires": [["m2_anl_test_status_cap"]],
+            "wires": [["analysis_test_status_cap"]],
         },
         {
-            "id": "m2_anl_test_status_cap",
+            "id": "analysis_test_status_cap",
             "type": "function",
             "z": tab_id,
             "name": "Capture status out",
@@ -419,7 +419,7 @@ def _build_polling_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_anl_test_diag_cap",
+            "id": "analysis_test_diag_cap",
             "type": "function",
             "z": tab_id,
             "name": "Capture diagnostics",
@@ -432,7 +432,7 @@ def _build_polling_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_anl_test_get_in",
+            "id": "analysis_test_get_in",
             "type": "http in",
             "z": tab_id,
             "name": "GET /__test/events",
@@ -442,10 +442,10 @@ def _build_polling_test_harness(
             "skipBodyParsing": False,
             "x": 150,
             "y": 520,
-            "wires": [["m2_anl_test_get_fn"]],
+            "wires": [["analysis_test_get_fn"]],
         },
         {
-            "id": "m2_anl_test_get_fn",
+            "id": "analysis_test_get_fn",
             "type": "function",
             "z": tab_id,
             "name": "Return test events",
@@ -455,10 +455,10 @@ def _build_polling_test_harness(
             "libs": [],
             "x": 420,
             "y": 520,
-            "wires": [["m2_anl_test_http_res"]],
+            "wires": [["analysis_test_http_res"]],
         },
         {
-            "id": "m2_anl_test_reset_in",
+            "id": "analysis_test_reset_in",
             "type": "http in",
             "z": tab_id,
             "name": "POST /__test/reset",
@@ -468,10 +468,10 @@ def _build_polling_test_harness(
             "skipBodyParsing": False,
             "x": 150,
             "y": 580,
-            "wires": [["m2_anl_test_reset_fn"]],
+            "wires": [["analysis_test_reset_fn"]],
         },
         {
-            "id": "m2_anl_test_reset_fn",
+            "id": "analysis_test_reset_fn",
             "type": "function",
             "z": tab_id,
             "name": "Reset test buckets",
@@ -481,10 +481,10 @@ def _build_polling_test_harness(
             "libs": [],
             "x": 420,
             "y": 580,
-            "wires": [["m2_anl_test_http_res"]],
+            "wires": [["analysis_test_http_res"]],
         },
         {
-            "id": "m2_anl_test_http_res",
+            "id": "analysis_test_http_res",
             "type": "http response",
             "z": tab_id,
             "name": "Test HTTP response",
@@ -499,17 +499,17 @@ def _build_polling_test_harness(
     if household_alerts_out_id:
         nodes.extend([
             {
-                "id": "m2_anl_test_household_in",
+                "id": "analysis_test_household_in",
                 "type": "link in",
                 "z": tab_id,
                 "name": "Test household alerts in",
                 "links": [household_alerts_out_id],
                 "x": 150,
                 "y": 260,
-                "wires": [["m2_anl_test_household_cap"]],
+                "wires": [["analysis_test_household_cap"]],
             },
             {
-                "id": "m2_anl_test_household_cap",
+                "id": "analysis_test_household_cap",
                 "type": "function",
                 "z": tab_id,
                 "name": "Capture household alerts",
@@ -526,17 +526,17 @@ def _build_polling_test_harness(
     if prolonged_alerts_out_id:
         nodes.extend([
             {
-                "id": "m2_anl_test_prolonged_in",
+                "id": "analysis_test_prolonged_in",
                 "type": "link in",
                 "z": tab_id,
                 "name": "Test prolonged alerts in",
                 "links": [prolonged_alerts_out_id],
                 "x": 150,
                 "y": 320,
-                "wires": [["m2_anl_test_prolonged_cap"]],
+                "wires": [["analysis_test_prolonged_cap"]],
             },
             {
-                "id": "m2_anl_test_prolonged_cap",
+                "id": "analysis_test_prolonged_cap",
                 "type": "function",
                 "z": tab_id,
                 "name": "Capture prolonged alerts",
@@ -553,17 +553,17 @@ def _build_polling_test_harness(
     if live_readings_out_id:
         nodes.extend([
             {
-                "id": "m2_anl_test_dash_in",
+                "id": "analysis_test_dash_in",
                 "type": "link in",
                 "z": tab_id,
                 "name": "Test dashboard in",
                 "links": [live_readings_out_id],
                 "x": 150,
                 "y": 380,
-                "wires": [["m2_anl_test_dash_cap"]],
+                "wires": [["analysis_test_dash_cap"]],
             },
             {
-                "id": "m2_anl_test_dash_cap",
+                "id": "analysis_test_dash_cap",
                 "type": "function",
                 "z": tab_id,
                 "name": "Capture dashboard",
@@ -580,17 +580,17 @@ def _build_polling_test_harness(
     if storage_out_id:
         nodes.extend([
             {
-                "id": "m2_anl_test_storage_in",
+                "id": "analysis_test_storage_in",
                 "type": "link in",
                 "z": tab_id,
                 "name": "Test storage in",
                 "links": [storage_out_id],
                 "x": 150,
                 "y": 440,
-                "wires": [["m2_anl_test_storage_cap"]],
+                "wires": [["analysis_test_storage_cap"]],
             },
             {
-                "id": "m2_anl_test_storage_cap",
+                "id": "analysis_test_storage_cap",
                 "type": "function",
                 "z": tab_id,
                 "name": "Capture storage",
@@ -607,17 +607,17 @@ def _build_polling_test_harness(
     if cfg_in_id and cfg_status_out_id:
         nodes.extend([
             {
-                "id": "m2_anl_test_cfg_status_in",
+                "id": "analysis_test_cfg_status_in",
                 "type": "link in",
                 "z": tab_id,
                 "name": "Test cfg status in",
                 "links": [cfg_status_out_id],
                 "x": 700,
                 "y": 80,
-                "wires": [["m2_anl_test_cfg_status_cap"]],
+                "wires": [["analysis_test_cfg_status_cap"]],
             },
             {
-                "id": "m2_anl_test_cfg_status_cap",
+                "id": "analysis_test_cfg_status_cap",
                 "type": "function",
                 "z": tab_id,
                 "name": "Capture cfg status",
@@ -630,7 +630,7 @@ def _build_polling_test_harness(
                 "wires": [[]],
             },
             {
-                "id": "m2_anl_test_cfg_in",
+                "id": "analysis_test_cfg_in",
                 "type": "http in",
                 "z": tab_id,
                 "name": "POST /__test/config",
@@ -640,10 +640,10 @@ def _build_polling_test_harness(
                 "skipBodyParsing": False,
                 "x": 150,
                 "y": 640,
-                "wires": [["m2_anl_test_cfg_fn"]],
+                "wires": [["analysis_test_cfg_fn"]],
             },
             {
-                "id": "m2_anl_test_cfg_fn",
+                "id": "analysis_test_cfg_fn",
                 "type": "function",
                 "z": tab_id,
                 "name": "Inject config",
@@ -653,10 +653,10 @@ def _build_polling_test_harness(
                 "libs": [],
                 "x": 420,
                 "y": 640,
-                "wires": [["m2_anl_test_http_res"], ["m2_anl_test_cfg_out"]],
+                "wires": [["analysis_test_http_res"], ["analysis_test_cfg_out"]],
             },
             {
-                "id": "m2_anl_test_cfg_out",
+                "id": "analysis_test_cfg_out",
                 "type": "link out",
                 "z": tab_id,
                 "name": "Test cfg out",
@@ -671,7 +671,7 @@ def _build_polling_test_harness(
     if prepare_node_id:
         nodes.extend([
             {
-                "id": "m2_anl_test_trigger_in",
+                "id": "analysis_test_trigger_in",
                 "type": "http in",
                 "z": tab_id,
                 "name": "POST /__test/trigger-poll",
@@ -681,10 +681,10 @@ def _build_polling_test_harness(
                 "skipBodyParsing": False,
                 "x": 160,
                 "y": 700,
-                "wires": [["m2_anl_test_trigger_fn"]],
+                "wires": [["analysis_test_trigger_fn"]],
             },
             {
-                "id": "m2_anl_test_trigger_fn",
+                "id": "analysis_test_trigger_fn",
                 "type": "function",
                 "z": tab_id,
                 "name": "Trigger poll",
@@ -694,14 +694,14 @@ def _build_polling_test_harness(
                 "libs": [],
                 "x": 420,
                 "y": 700,
-                "wires": [["m2_anl_test_http_res"], [prepare_node_id]],
+                "wires": [["analysis_test_http_res"], [prepare_node_id]],
             },
         ])
 
     if response_node_id:
         nodes.extend([
             {
-                "id": "m2_anl_test_late_in",
+                "id": "analysis_test_late_in",
                 "type": "http in",
                 "z": tab_id,
                 "name": "POST /__test/inject-late",
@@ -711,10 +711,10 @@ def _build_polling_test_harness(
                 "skipBodyParsing": False,
                 "x": 160,
                 "y": 760,
-                "wires": [["m2_anl_test_late_fn"]],
+                "wires": [["analysis_test_late_fn"]],
             },
             {
-                "id": "m2_anl_test_late_fn",
+                "id": "analysis_test_late_fn",
                 "type": "function",
                 "z": tab_id,
                 "name": "Inject late response",
@@ -724,7 +724,7 @@ def _build_polling_test_harness(
                 "libs": [],
                 "x": 420,
                 "y": 760,
-                "wires": [["m2_anl_test_http_res"], [response_node_id]],
+                "wires": [["analysis_test_http_res"], [response_node_id]],
             },
         ])
 
@@ -746,7 +746,7 @@ class _IsolatedNodeRedRuntime:
             f"    uiPort: {self.port},\n"
             '    uiHost: "127.0.0.1",\n'
             '    flowFile: "flows.json",\n'
-            '    credentialSecret: "m2-analysis-polling-test-secret",\n'
+            '    credentialSecret: "analysis-polling-test-secret",\n'
             "    editorTheme: { tours: false },\n"
             '    logging: { console: { level: "warn", metrics: false, audit: false } }\n'
             "};\n"
@@ -815,7 +815,7 @@ class _IsolatedNodeRedRuntime:
 
 
 class AnalysisPollingFlowTests(unittest.TestCase):
-    """Deterministic integration tests (P01-P32, P37-P50) across all seven M2 staging flows."""
+    """Deterministic integration tests (P01-P32, P37-P50) across all seven standalone Node-RED flows."""
 
     mock_server: MockAnalysisServer
     runtime: _IsolatedNodeRedRuntime
@@ -860,12 +860,12 @@ class AnalysisPollingFlowTests(unittest.TestCase):
             (n for n in analysis_nodes if n.get("type") == "link out" and n.get("name") == "Analysis status out"),
             None,
         )
-        household_out = next((n for n in household_nodes if n.get("id") == "m2_hal_alerts_out"), None)
-        prolonged_out = next((n for n in prolonged_nodes if n.get("id") == "m2_dur_alerts_out"), None)
-        live_readings_out = next((n for n in aggregation_nodes if n.get("id") == "m2_agg_live_readings_out"), None)
-        storage_out = next((n for n in routing_nodes if n.get("id") == "m2_rt_storage_out"), None)
-        cfg_in = next((n for n in config_nodes if n.get("id") == "m2_cfg_in"), None)
-        cfg_status_out = next((n for n in config_nodes if n.get("id") == "m2_cfg_status_out"), None)
+        household_out = next((n for n in household_nodes if n.get("id") == "household_alert_alerts_out"), None)
+        prolonged_out = next((n for n in prolonged_nodes if n.get("id") == "duration_alerts_out"), None)
+        live_readings_out = next((n for n in aggregation_nodes if n.get("id") == "aggregation_live_readings_out"), None)
+        storage_out = next((n for n in routing_nodes if n.get("id") == "routing_storage_out"), None)
+        cfg_in = next((n for n in config_nodes if n.get("id") == "config_in"), None)
+        cfg_status_out = next((n for n in config_nodes if n.get("id") == "config_status_out"), None)
 
         if not (
             analysis_out
@@ -877,26 +877,26 @@ class AnalysisPollingFlowTests(unittest.TestCase):
             and cfg_in
             and cfg_status_out
         ):
-            raise AssertionError("Required Link nodes not found across M2 staging flows")
+            raise AssertionError("Required Link nodes not found across standalone flow exports")
 
-        analysis_out["links"] = list(analysis_out.get("links") or []) + ["m2_anl_test_analysis_in"]
-        status_out["links"] = list(status_out.get("links") or []) + ["m2_anl_test_status_in"]
-        household_out["links"] = list(household_out.get("links") or []) + ["m2_anl_test_household_in"]
-        prolonged_out["links"] = list(prolonged_out.get("links") or []) + ["m2_anl_test_prolonged_in"]
-        live_readings_out["links"] = list(live_readings_out.get("links") or []) + ["m2_anl_test_dash_in"]
-        storage_out["links"] = list(storage_out.get("links") or []) + ["m2_anl_test_storage_in"]
-        cfg_in["links"] = list(cfg_in.get("links") or []) + ["m2_anl_test_cfg_out"]
-        cfg_status_out["links"] = list(cfg_status_out.get("links") or []) + ["m2_anl_test_cfg_status_in"]
+        analysis_out["links"] = list(analysis_out.get("links") or []) + ["analysis_test_analysis_in"]
+        status_out["links"] = list(status_out.get("links") or []) + ["analysis_test_status_in"]
+        household_out["links"] = list(household_out.get("links") or []) + ["analysis_test_household_in"]
+        prolonged_out["links"] = list(prolonged_out.get("links") or []) + ["analysis_test_prolonged_in"]
+        live_readings_out["links"] = list(live_readings_out.get("links") or []) + ["analysis_test_dash_in"]
+        storage_out["links"] = list(storage_out.get("links") or []) + ["analysis_test_storage_in"]
+        cfg_in["links"] = list(cfg_in.get("links") or []) + ["analysis_test_cfg_out"]
+        cfg_status_out["links"] = list(cfg_status_out.get("links") or []) + ["analysis_test_cfg_status_in"]
 
         # Tap diagnostics outputs if present (stub won't have them yet during TDD RED).
         for node in analysis_nodes:
-            if node.get("id") == "m2_anl_handle_response" and isinstance(node.get("wires"), list) and len(node["wires"]) >= 3:
-                node["wires"][2] = list(node["wires"][2]) + ["m2_anl_test_diag_cap"]
-            if node.get("id") == "m2_anl_handle_error" and isinstance(node.get("wires"), list) and len(node["wires"]) >= 2:
-                node["wires"][1] = list(node["wires"][1]) + ["m2_anl_test_diag_cap"]
+            if node.get("id") == "analysis_handle_response" and isinstance(node.get("wires"), list) and len(node["wires"]) >= 3:
+                node["wires"][2] = list(node["wires"][2]) + ["analysis_test_diag_cap"]
+            if node.get("id") == "analysis_handle_error" and isinstance(node.get("wires"), list) and len(node["wires"]) >= 2:
+                node["wires"][1] = list(node["wires"][1]) + ["analysis_test_diag_cap"]
 
-        has_prepare = any(n.get("id") == "m2_anl_prepare" for n in analysis_nodes)
-        has_response = any(n.get("id") == "m2_anl_handle_response" for n in analysis_nodes)
+        has_prepare = any(n.get("id") == "analysis_prepare" for n in analysis_nodes)
+        has_response = any(n.get("id") == "analysis_handle_response" for n in analysis_nodes)
 
         combined_flows = (
             ingestion_nodes
@@ -915,11 +915,11 @@ class AnalysisPollingFlowTests(unittest.TestCase):
                 storage_out_id=storage_out["id"],
                 cfg_in_id=cfg_in["id"],
                 cfg_status_out_id=cfg_status_out["id"],
-                prepare_node_id="m2_anl_prepare" if has_prepare else None,
-                response_node_id="m2_anl_handle_response" if has_response else None,
+                prepare_node_id="analysis_prepare" if has_prepare else None,
+                response_node_id="analysis_handle_response" if has_response else None,
             )
         )
-        cls.runtime = _IsolatedNodeRedRuntime(combined_flows, prefix="m2-analysis-polling-test-")
+        cls.runtime = _IsolatedNodeRedRuntime(combined_flows, prefix="analysis-polling-test-")
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -933,14 +933,14 @@ class AnalysisPollingFlowTests(unittest.TestCase):
         self.mock_server.reset()
         # Reset isolated alert engine and polling contexts via Node-RED Admin Context API.
         for ctx_path in (
-            "/context/node/m2_hal_evaluate/householdAlertState",
-            "/context/node/m2_dur_evaluate/prolongedUsageState",
-            "/context/flow/m2tab_analysis_polling/m2AnalysisPollState",
+            "/context/node/household_alert_evaluate/householdAlertState",
+            "/context/node/duration_evaluate/prolongedUsageState",
+            "/context/flow/tab_analysis_polling/analysisPollState",
         ):
             status, body = self.runtime.http_request("DELETE", ctx_path)
             self.assertIn(status, (200, 204, 404), f"Failed to clear {ctx_path}: {status} {body}")
 
-        # Restore default m2Config.
+        # Restore default alertConfig.
         default_cfg = json.dumps({
             "payload": {"powerThresholdW": 2000, "airconDurationMin": 240, "lightsDurationMin": 180}
         }).encode("utf-8")
@@ -1406,6 +1406,11 @@ class AnalysisPollingFlowTests(unittest.TestCase):
             )
             self.assertEqual(status, 200)
             self.assertEqual(json.loads(body), {"status": "accepted", "count": 5})
+            # Drain downstream pipeline so the async live tick completes before setUp() resets context.
+            deadline = time.monotonic() + 2.0
+            while time.monotonic() < deadline and len(self._get_state()["dashboard"]) < 1:
+                time.sleep(0.02)
+            time.sleep(0.05)
         finally:
             self.mock_server.start()
 
@@ -1560,16 +1565,16 @@ class AnalysisPollingProductionTimingTests(unittest.TestCase):
         if not (analysis_out and status_out):
             raise AssertionError("Analysis Link Out nodes not found")
 
-        analysis_out["links"] = list(analysis_out.get("links") or []) + ["m2_anl_test_analysis_in"]
-        status_out["links"] = list(status_out.get("links") or []) + ["m2_anl_test_status_in"]
+        analysis_out["links"] = list(analysis_out.get("links") or []) + ["analysis_test_analysis_in"]
+        status_out["links"] = list(status_out.get("links") or []) + ["analysis_test_status_in"]
 
-        has_prepare = any(n.get("id") == "m2_anl_prepare" for n in patched_nodes)
+        has_prepare = any(n.get("id") == "analysis_prepare" for n in patched_nodes)
         combined = patched_nodes + _build_polling_test_harness(
             analysis_out_id=analysis_out["id"],
             status_out_id=status_out["id"],
-            prepare_node_id="m2_anl_prepare" if has_prepare else None,
+            prepare_node_id="analysis_prepare" if has_prepare else None,
         )
-        cls.runtime = _IsolatedNodeRedRuntime(combined, prefix="m2-analysis-prod-timing-")
+        cls.runtime = _IsolatedNodeRedRuntime(combined, prefix="analysis-prod-timing-")
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -1614,8 +1619,8 @@ class AnalysisPollingProductionTimingTests(unittest.TestCase):
         self.assertEqual(str(inject_node.get("repeat")), "10")
         self.assertTrue(inject_node.get("once"))
 
-        prepare_node = next((n for n in raw_nodes if n.get("id") == "m2_anl_prepare"), None)
-        self.assertIsNotNone(prepare_node, "Missing m2_anl_prepare node")
+        prepare_node = next((n for n in raw_nodes if n.get("id") == "analysis_prepare"), None)
+        self.assertIsNotNone(prepare_node, "Missing analysis_prepare node")
         self.assertIn("http://127.0.0.1:5000/analysis", prepare_node.get("func", ""))
 
         # Experimental timing verification between poll #1 and poll #2.
@@ -1633,8 +1638,8 @@ class AnalysisPollingProductionTimingTests(unittest.TestCase):
     def test_p36_production_request_timeout_is_five_seconds(self) -> None:
         # Static verification on production analysis_polling.json.
         raw_nodes = json.loads(ANALYSIS_POLLING_FLOW_PATH.read_text(encoding="utf-8"))
-        prepare_node = next((n for n in raw_nodes if n.get("id") == "m2_anl_prepare"), None)
-        self.assertIsNotNone(prepare_node, "Missing m2_anl_prepare node")
+        prepare_node = next((n for n in raw_nodes if n.get("id") == "analysis_prepare"), None)
+        self.assertIsNotNone(prepare_node, "Missing analysis_prepare node")
         self.assertRegex(prepare_node.get("func", ""), r"REQUEST_TIMEOUT_MS\s*=\s*5000\b")
 
         # Experimental verification: delay mock by 8s, trigger one poll with unmodified 5000ms timeout.

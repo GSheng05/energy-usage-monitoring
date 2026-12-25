@@ -16,8 +16,8 @@ This document records M2's confirmed interfaces with M1 and M3, current implemen
 
 | Milestone | Scope | Files | Status |
 | --- | --- | --- | --- |
-| M2-02 | HTTP ingestion and input validation (`M2 - Ingestion`) | [m2/ingestion.json](m2/ingestion.json), [tests/test_ingestion.py](tests/test_ingestion.py) | **Implemented and independently verified** (46/46 tests; merged through PR #7) |
-| M2-03 | Live and historical data routing (`M2 - Routing`) | `node-red/m2/routing.json`, `node-red/tests/test_routing.py` (on `m2-flows`) | **Implemented and independently verified locally** (20/20 routing + 46/46 ingestion tests) |
+| M2-02 | HTTP ingestion and input validation (`Data Ingestion`) | [flows/ingestion.json](flows/ingestion.json), [tests/test_ingestion.py](tests/test_ingestion.py) | **Implemented and independently verified** (46/46 tests; merged through PR #7) |
+| M2-03 | Live and historical data routing (`Data Routing`) | [flows/routing.json](flows/routing.json), [tests/test_routing.py](tests/test_routing.py) | **Implemented and independently verified locally** (20/20 routing + 46/46 ingestion tests) |
 | M2-04 | Stateless household power aggregation | Planned staging flow | **Design confirmed, implementation pending** |
 | M2-05 | Household alert engine, hysteresis, recovery and duplicate/out-of-order alert-state protection | Planned staging flow | **Design confirmed, implementation pending** |
 | M2-06 | Prolonged appliance usage detection (`aircon`, `lights`) | Planned staging flow | **Design confirmed, implementation pending** |

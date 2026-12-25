@@ -161,34 +161,6 @@
         ]
     },
     {
-        "id": "m4f1",
-        "type": "function",
-        "z": "m4tab1",
-        "name": "Check reading",
-        "func": "const readings = Array.isArray(msg.payload) ? msg.payload : [msg.payload];\n\nconst isGood = r => r && typeof r.appliance === \"string\"\n    && typeof r.timestamp === \"string\" && r.timestamp.endsWith(\"Z\")\n    && Number.isFinite(r.watts) && Number.isFinite(r.energy_kwh);\n\nif (readings.length === 0 || !readings.every(isGood)) {\n    msg.statusCode = 400;\n    msg.payload = { error: \"Invalid reading\" };\n    return [null, null, msg];\n}\n\nconst isLive = readings.every(r => r.timestamp === readings[0].timestamp);\nconst live = isLive ? readings.map(r => ({ payload: r })) : null;\n\nmsg.statusCode = 200;\nmsg.payload = { status: \"accepted\" };\nreturn [live, { payload: readings }, msg];",
-        "outputs": 3,
-        "timeout": "",
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 320,
-        "y": 220,
-        "wires": [
-            [
-                "m4d1",
-                "m4f3",
-                "m4f4"
-            ],
-            [
-                "m4f2"
-            ],
-            [
-                "c820534bbd4707f7"
-            ]
-        ]
-    },
-    {
         "id": "m4f2",
         "type": "function",
         "z": "m4tab1",
@@ -207,19 +179,6 @@
                 "m4s1"
             ]
         ]
-    },
-    {
-        "id": "m4d1",
-        "type": "debug",
-        "z": "m4tab1",
-        "name": "Readings",
-        "active": true,
-        "tosidebar": true,
-        "complete": "payload",
-        "targetType": "msg",
-        "x": 620,
-        "y": 240,
-        "wires": []
     },
     {
         "id": "m4i3",
@@ -257,41 +216,6 @@
         "x": 550,
         "y": 580,
         "wires": []
-    },
-    {
-        "id": "m4f3",
-        "type": "function",
-        "z": "m4tab1",
-        "name": "Total watts",
-        "func": "const latest = context.get(\"latest\") || {};\nlatest[msg.payload.appliance] = msg.payload.watts;\ncontext.set(\"latest\", latest);\nmsg.payload = Object.values(latest).reduce((sum, w) => sum + w, 0);\nreturn msg;",
-        "outputs": 1,
-        "x": 610,
-        "y": 320,
-        "wires": [
-            [
-                "m4ga"
-            ]
-        ]
-    },
-    {
-        "id": "m4f4",
-        "type": "function",
-        "z": "m4tab1",
-        "name": "One line per appliance",
-        "func": "msg.topic = msg.payload.appliance;\nmsg.time = Date.parse(msg.payload.timestamp);\nmsg.payload = msg.payload.watts;\nreturn msg;",
-        "outputs": 1,
-        "timeout": "",
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 640,
-        "y": 380,
-        "wires": [
-            [
-                "m4ch"
-            ]
-        ]
     },
     {
         "id": "m4i4",
@@ -370,41 +294,13 @@
         ]
     },
     {
-        "id": "a3a3109b6ca0def8",
-        "type": "http in",
-        "z": "m4tab1",
-        "name": "",
-        "url": "/readings",
-        "method": "post",
-        "upload": false,
-        "skipBodyParsing": false,
-        "swaggerDoc": "",
-        "x": 120,
-        "y": 220,
-        "wires": [
-            [
-                "m4f1"
-            ]
-        ]
-    },
-    {
-        "id": "c820534bbd4707f7",
-        "type": "http response",
-        "z": "m4tab1",
-        "name": "",
-        "statusCode": "",
-        "headers": {},
-        "x": 550,
-        "y": 440,
-        "wires": []
-    },
-    {
         "id": "5d02b22744214542",
         "type": "link in",
         "z": "m4tab1",
         "name": "Analysis in",
         "links": [
-            "d36ca965c593676d"
+            "d36ca965c593676d",
+            "analysis_out"
         ],
         "x": 165,
         "y": 780,
@@ -420,7 +316,9 @@
         "z": "m4tab1",
         "name": "Alerts in",
         "links": [
-            "4e560e273e555010"
+            "4e560e273e555010",
+            "household_alert_alerts_out",
+            "duration_alerts_out"
         ],
         "x": 175,
         "y": 960,
@@ -731,8 +629,10 @@
         "id": "m4n1",
         "type": "link in",
         "z": "m4tab1",
-        "name": "M4 Storage in",
-        "links": [],
+        "name": "Storage in",
+        "links": [
+            "routing_storage_out"
+        ],
         "x": 305,
         "y": 140,
         "wires": [
@@ -745,8 +645,10 @@
         "id": "m4n2",
         "type": "link in",
         "z": "m4tab1",
-        "name": "M4 Live readings in",
-        "links": [],
+        "name": "Live readings in",
+        "links": [
+            "aggregation_live_readings_out"
+        ],
         "x": 765,
         "y": 240,
         "wires": [
@@ -782,8 +684,10 @@
         "id": "m4n3",
         "type": "link in",
         "z": "m4tab1",
-        "name": "M4 Analysis status in",
-        "links": [],
+        "name": "Analysis status in",
+        "links": [
+            "analysis_status_out"
+        ],
         "x": 45,
         "y": 860,
         "wires": [
@@ -908,8 +812,10 @@
         "id": "m4n4",
         "type": "link in",
         "z": "m4tab1",
-        "name": "M4 Configuration status in",
-        "links": [],
+        "name": "Configuration status in",
+        "links": [
+            "config_status_out"
+        ],
         "x": 85,
         "y": 1140,
         "wires": [
@@ -1045,9 +951,11 @@
         "id": "m4lo",
         "type": "link out",
         "z": "m4tab1",
-        "name": "M4 Configuration out",
+        "name": "Configuration out",
         "mode": "link",
-        "links": [],
+        "links": [
+            "config_in"
+        ],
         "x": 285,
         "y": 1220,
         "wires": []
@@ -1233,6 +1141,775 @@
                 "m4f8"
             ]
         ]
+    },
+    {
+        "id": "tab_ingestion",
+        "type": "tab",
+        "label": "Data Ingestion",
+        "disabled": false,
+        "info": "HTTP ingestion and atomic input validation flow for POST /readings.\nEmits one clean validated batch message per accepted request via 'Validated readings out'."
+    },
+    {
+        "id": "ingestion_http_in",
+        "type": "http in",
+        "z": "tab_ingestion",
+        "name": "POST /readings",
+        "url": "/readings",
+        "method": "post",
+        "upload": false,
+        "skipBodyParsing": true,
+        "swaggerDoc": "",
+        "x": 140,
+        "y": 160,
+        "wires": [
+            [
+                "ingestion_parse_request"
+            ]
+        ]
+    },
+    {
+        "id": "ingestion_parse_request",
+        "type": "function",
+        "z": "tab_ingestion",
+        "name": "Parse request and mode",
+        "func": "// Parse raw JSON body (skipBodyParsing=true avoids Express 500 on malformed/primitive JSON)\n// and validate the case-sensitive query parameter `mode`.\nconst MAX_BODY_BYTES = 5 * 1024 * 1024;\nconst JSON_HEADERS = { \"content-type\": \"application/json; charset=utf-8\" };\n\nfunction buildRejected(errors) {\n    return {\n        _msgid: msg._msgid,\n        req: msg.req,\n        res: msg.res,\n        statusCode: 400,\n        headers: JSON_HEADERS,\n        payload: {\n            status: \"rejected\",\n            errors: errors\n        }\n    };\n}\n\ntry {\n    const errors = [];\n    const query = (msg.req && msg.req.query && typeof msg.req.query === \"object\")\n        ? msg.req.query\n        : {};\n\n    // Validate mode parameter (omitted defaults to 'live'; repeated/empty/unknown rejected).\n    let mode = \"live\";\n    if (Object.prototype.hasOwnProperty.call(query, \"mode\")) {\n        const rawMode = query.mode;\n        if (Array.isArray(rawMode)) {\n            errors.push({ field: \"mode\", reason: \"Mode parameter must not be repeated\" });\n        } else if (typeof rawMode !== \"string\" || rawMode.length === 0) {\n            errors.push({ field: \"mode\", reason: \"Mode parameter must be 'live' or 'historical'\" });\n        } else if (rawMode !== \"live\" && rawMode !== \"historical\") {\n            errors.push({ field: \"mode\", reason: \"Unsupported mode; expected 'live' or 'historical'\" });\n        } else {\n            mode = rawMode;\n        }\n    }\n\n    // Parse raw request body into JSON object or array.\n    let parsedBody;\n    let bodyParsed = false;\n    if (Buffer.isBuffer(msg.payload) || typeof msg.payload === \"string\") {\n        const byteLen = Buffer.isBuffer(msg.payload)\n            ? msg.payload.length\n            : Buffer.byteLength(msg.payload, \"utf8\");\n        if (byteLen > MAX_BODY_BYTES) {\n            errors.push({ field: \"body\", reason: \"Request body exceeds maximum allowed size\" });\n        } else {\n            const rawText = Buffer.isBuffer(msg.payload)\n                ? msg.payload.toString(\"utf8\")\n                : msg.payload;\n            if (rawText.trim().length === 0) {\n                errors.push({ field: \"body\", reason: \"Request body is required\" });\n            } else {\n                try {\n                    parsedBody = JSON.parse(rawText);\n                    bodyParsed = true;\n                } catch (_parseErr) {\n                    errors.push({ field: \"body\", reason: \"Request body must be valid JSON\" });\n                }\n            }\n        }\n    } else if (msg.payload === undefined || msg.payload === null) {\n        errors.push({ field: \"body\", reason: \"Request body is required\" });\n    } else {\n        parsedBody = msg.payload;\n        bodyParsed = true;\n    }\n\n    if (bodyParsed && (parsedBody === null || typeof parsedBody !== \"object\")) {\n        errors.push({ field: \"body\", reason: \"Request body must be a JSON object or array\" });\n    }\n\n    if (errors.length > 0) {\n        return [null, buildRejected(errors)];\n    }\n\n    msg.ingestion = {\n        mode: mode,\n        body: parsedBody\n    };\n    return [msg, null];\n} catch (_err) {\n    return [null, buildRejected([{ field: \"body\", reason: \"Unable to process request\" }])];\n}",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 160,
+        "wires": [
+            [
+                "ingestion_validate_batch"
+            ],
+            [
+                "ingestion_http_res"
+            ]
+        ]
+    },
+    {
+        "id": "ingestion_validate_batch",
+        "type": "function",
+        "z": "tab_ingestion",
+        "name": "Validate readings and batch",
+        "func": "// Deterministic, stateless, atomic reading & batch validator.\n// Output 1: HTTP response (200 accepted or 400 rejected, retaining msg.req/msg.res).\n// Output 2: Clean downstream batch message (emitted ONLY when all records are valid).\nconst SUPPORTED_APPLIANCES = [\"fridge\", \"aircon\", \"lights\", \"washing_machine\", \"kettle\"];\nconst APPLIANCE_SET = new Set(SUPPORTED_APPLIANCES);\nconst MAX_ERRORS = 50;\nconst UTC_ISO_RE = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,9}))?Z$/;\nconst JSON_HEADERS = { \"content-type\": \"application/json; charset=utf-8\" };\n\nfunction isPlainObject(value) {\n    return value !== null && typeof value === \"object\" && !Array.isArray(value);\n}\n\n// Strict calendar-aware UTC ISO 8601 check so invalid dates like Feb 30 cannot normalise.\nfunction isValidUtcTimestamp(value) {\n    if (typeof value !== \"string\") {\n        return false;\n    }\n    const m = UTC_ISO_RE.exec(value);\n    if (!m) {\n        return false;\n    }\n    const year = Number(m[1]);\n    const month = Number(m[2]);\n    const day = Number(m[3]);\n    const hour = Number(m[4]);\n    const minute = Number(m[5]);\n    const second = Number(m[6]);\n\n    if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) {\n        return false;\n    }\n    const isLeap = (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);\n    const daysInMonth = [31, isLeap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];\n    if (day < 1 || day > daysInMonth[month - 1]) {\n        return false;\n    }\n    const dt = new Date(Date.UTC(year, month - 1, day, hour, minute, second));\n    return dt.getUTCFullYear() === year\n        && dt.getUTCMonth() === month - 1\n        && dt.getUTCDate() === day\n        && dt.getUTCHours() === hour\n        && dt.getUTCMinutes() === minute\n        && dt.getUTCSeconds() === second;\n}\n\nfunction isNonNegativeFiniteNumber(value) {\n    return typeof value === \"number\" && Number.isFinite(value) && value >= 0;\n}\n\nfunction buildHttpResponse(statusCode, payload) {\n    return {\n        _msgid: msg._msgid,\n        req: msg.req,\n        res: msg.res,\n        statusCode: statusCode,\n        headers: JSON_HEADERS,\n        payload: payload\n    };\n}\n\ntry {\n    const mode = msg.ingestion && msg.ingestion.mode;\n    const body = msg.ingestion && msg.ingestion.body;\n    const errors = [];\n\n    function addError(err) {\n        if (errors.length < MAX_ERRORS) {\n            errors.push(err);\n        }\n    }\n\n    function validateRecord(record, index) {\n        if (!isPlainObject(record)) {\n            addError({ index: index, field: \"record\", reason: \"Reading must be a JSON object\" });\n            return null;\n        }\n\n        const hasOwn = key => Object.prototype.hasOwnProperty.call(record, key);\n        const applianceHint = (typeof record.appliance === \"string\" && record.appliance.length > 0)\n            ? record.appliance\n            : undefined;\n        let recordValid = true;\n\n        function pushFieldError(field, reason, includeAppliance) {\n            recordValid = false;\n            const entry = { index: index };\n            if (includeAppliance && applianceHint !== undefined) {\n                entry.appliance = applianceHint;\n            }\n            entry.field = field;\n            entry.reason = reason;\n            addError(entry);\n        }\n\n        // appliance\n        if (!hasOwn(\"appliance\") || record.appliance === undefined || record.appliance === null || record.appliance === \"\") {\n            pushFieldError(\"appliance\", \"Appliance identifier is required\", false);\n        } else if (typeof record.appliance !== \"string\") {\n            pushFieldError(\"appliance\", \"Appliance identifier must be a string\", false);\n        } else if (!APPLIANCE_SET.has(record.appliance)) {\n            pushFieldError(\"appliance\", \"Unsupported appliance identifier\", true);\n        }\n\n        // timestamp\n        if (!hasOwn(\"timestamp\") || record.timestamp === undefined || record.timestamp === null || record.timestamp === \"\") {\n            pushFieldError(\"timestamp\", \"Timestamp is required\", true);\n        } else if (!isValidUtcTimestamp(record.timestamp)) {\n            pushFieldError(\"timestamp\", \"Must be a valid ISO 8601 UTC timestamp ending in Z\", true);\n        }\n\n        // watts (0 is valid; do not impose arbitrary upper limits)\n        if (!hasOwn(\"watts\") || record.watts === undefined) {\n            pushFieldError(\"watts\", \"Field is required\", true);\n        } else if (!isNonNegativeFiniteNumber(record.watts)) {\n            pushFieldError(\"watts\", \"Must be a finite non-negative number\", true);\n        }\n\n        // energy_kwh (0 watts with positive energy_kwh is valid; preserve value verbatim)\n        if (!hasOwn(\"energy_kwh\") || record.energy_kwh === undefined) {\n            pushFieldError(\"energy_kwh\", \"Field is required\", true);\n        } else if (!isNonNegativeFiniteNumber(record.energy_kwh)) {\n            pushFieldError(\"energy_kwh\", \"Must be a finite non-negative number\", true);\n        }\n\n        if (!recordValid) {\n            return null;\n        }\n\n        return {\n            appliance: record.appliance,\n            timestamp: record.timestamp,\n            watts: record.watts === 0 ? 0 : record.watts,\n            energy_kwh: record.energy_kwh === 0 ? 0 : record.energy_kwh\n        };\n    }\n\n    const validated = [];\n\n    if (mode === \"historical\") {\n        const records = isPlainObject(body) ? [body] : (Array.isArray(body) ? body : null);\n        if (!records || records.length === 0) {\n            addError({ field: \"body\", reason: \"Historical mode requires a reading object or non-empty array\" });\n        } else {\n            for (let i = 0; i < records.length; i++) {\n                const clean = validateRecord(records[i], i);\n                if (clean !== null) {\n                    validated.push(clean);\n                }\n            }\n        }\n    } else if (mode === \"live\") {\n        if (!Array.isArray(body)) {\n            addError({ field: \"body\", reason: \"Live mode requires a JSON array of five appliance readings\" });\n        } else if (body.length === 0) {\n            addError({ field: \"body\", reason: \"Live batch must not be empty\" });\n        } else {\n            if (body.length !== SUPPORTED_APPLIANCES.length) {\n                addError({\n                    field: \"batch\",\n                    reason: \"Live mode requires exactly 5 readings, one for each supported appliance\"\n                });\n            }\n\n            const seenAppliances = new Set();\n            let batchTimestamp = null;\n\n            for (let i = 0; i < body.length; i++) {\n                const raw = body[i];\n                const clean = validateRecord(raw, i);\n                if (clean !== null) {\n                    validated.push(clean);\n                }\n                if (isPlainObject(raw)) {\n                    if (typeof raw.appliance === \"string\" && APPLIANCE_SET.has(raw.appliance)) {\n                        if (seenAppliances.has(raw.appliance)) {\n                            addError({\n                                index: i,\n                                appliance: raw.appliance,\n                                field: \"appliance\",\n                                reason: \"Duplicate appliance in live batch\"\n                            });\n                        } else {\n                            seenAppliances.add(raw.appliance);\n                        }\n                    }\n                    if (isValidUtcTimestamp(raw.timestamp)) {\n                        if (batchTimestamp === null) {\n                            batchTimestamp = raw.timestamp;\n                        } else if (raw.timestamp !== batchTimestamp) {\n                            const tsErr = { index: i };\n                            if (typeof raw.appliance === \"string\" && raw.appliance.length > 0) {\n                                tsErr.appliance = raw.appliance;\n                            }\n                            tsErr.field = \"timestamp\";\n                            tsErr.reason = \"All readings in a live batch must share the same timestamp\";\n                            addError(tsErr);\n                        }\n                    }\n                }\n            }\n\n            const missing = SUPPORTED_APPLIANCES.filter(a => !seenAppliances.has(a));\n            if (missing.length > 0) {\n                addError({\n                    field: \"batch\",\n                    reason: \"Missing required live appliance(s): \" + missing.join(\", \")\n                });\n            }\n        }\n    } else {\n        addError({ field: \"mode\", reason: \"Unsupported mode; expected 'live' or 'historical'\" });\n    }\n\n    // Atomic gate: emit downstream batch ONLY if zero errors occurred across the entire request.\n    if (errors.length > 0) {\n        return [buildHttpResponse(400, { status: \"rejected\", errors: errors }), null];\n    }\n\n    const acceptedResponse = buildHttpResponse(200, {\n        status: \"accepted\",\n        count: validated.length\n    });\n\n    // Construct a fresh downstream message without HTTP req/res/headers/cookies.\n    const downstreamMsg = {\n        payload: validated,\n        mode: mode,\n        readingCount: validated.length\n    };\n\n    return [acceptedResponse, downstreamMsg];\n} catch (_err) {\n    return [\n        buildHttpResponse(400, {\n            status: \"rejected\",\n            errors: [{ field: \"body\", reason: \"Unable to validate request\" }]\n        }),\n        null\n    ];\n}",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 650,
+        "y": 140,
+        "wires": [
+            [
+                "ingestion_http_res"
+            ],
+            [
+                "ingestion_validated_out"
+            ]
+        ]
+    },
+    {
+        "id": "ingestion_http_res",
+        "type": "http response",
+        "z": "tab_ingestion",
+        "name": "Send HTTP response",
+        "statusCode": "",
+        "headers": {
+            "content-type": "application/json; charset=utf-8"
+        },
+        "x": 940,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "ingestion_validated_out",
+        "type": "link out",
+        "z": "tab_ingestion",
+        "name": "Validated readings out",
+        "mode": "link",
+        "links": [
+            "routing_validated_in"
+        ],
+        "x": 940,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "tab_routing",
+        "type": "tab",
+        "label": "Data Routing",
+        "disabled": false,
+        "info": "Deterministic event-driven routing of validated reading batches.\nRoutes both live and historical batches to 'Storage out', and live batches only to 'Live processing out'."
+    },
+    {
+        "id": "routing_validated_in",
+        "type": "link in",
+        "z": "tab_routing",
+        "name": "Validated readings in",
+        "links": [
+            "ingestion_validated_out"
+        ],
+        "x": 150,
+        "y": 160,
+        "wires": [
+            [
+                "routing_validate_contract"
+            ]
+        ]
+    },
+    {
+        "id": "routing_validate_contract",
+        "type": "function",
+        "z": "tab_routing",
+        "name": "Validate internal contract",
+        "func": "// Lightweight internal contract guard for batches arriving from Data Ingestion.\n// Does not duplicate ingestion per-record schema validation.\nconst LIVE_BATCH_SIZE = 5;\n\nfunction buildDiagnostic(reason) {\n    const payloadType = Array.isArray(msg.payload)\n        ? \"array\"\n        : (msg.payload === null ? \"null\" : typeof msg.payload);\n    return {\n        payload: {\n            event: \"routing_contract_violation\",\n            reason: reason,\n            mode: typeof msg.mode === \"string\" ? msg.mode : typeof msg.mode,\n            readingCount: typeof msg.readingCount === \"number\" ? msg.readingCount : typeof msg.readingCount,\n            payloadType: payloadType,\n            payloadLength: Array.isArray(msg.payload) ? msg.payload.length : null\n        }\n    };\n}\n\nfunction rejectInternal(reason) {\n    node.warn(\"Data routing rejected internal message: \" + reason);\n    return [null, buildDiagnostic(reason)];\n}\n\ntry {\n    if (msg.mode !== \"live\" && msg.mode !== \"historical\") {\n        return rejectInternal(\"Internal message mode must be 'live' or 'historical'\");\n    }\n    if (!Array.isArray(msg.payload) || msg.payload.length === 0) {\n        return rejectInternal(\"Internal message payload must be a non-empty array\");\n    }\n    if (typeof msg.readingCount !== \"number\" || !Number.isInteger(msg.readingCount) || msg.readingCount !== msg.payload.length) {\n        return rejectInternal(\"Internal message readingCount must match payload length\");\n    }\n    if (msg.mode === \"live\" && msg.payload.length !== LIVE_BATCH_SIZE) {\n        return rejectInternal(\"Live internal batch must contain exactly 5 readings\");\n    }\n\n    // Forward a clean contract object with no HTTP request/response/header/cookie properties.\n    return [\n        {\n            payload: msg.payload,\n            mode: msg.mode,\n            readingCount: msg.readingCount\n        },\n        null\n    ];\n} catch (_err) {\n    return rejectInternal(\"Unexpected error validating internal routing contract\");\n}",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 160,
+        "wires": [
+            [
+                "routing_mode_switch"
+            ],
+            [
+                "routing_diag_debug"
+            ]
+        ]
+    },
+    {
+        "id": "routing_mode_switch",
+        "type": "switch",
+        "z": "tab_routing",
+        "name": "Route by mode",
+        "property": "mode",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "eq",
+                "v": "live",
+                "vt": "str"
+            },
+            {
+                "t": "eq",
+                "v": "historical",
+                "vt": "str"
+            }
+        ],
+        "checkall": "false",
+        "repair": false,
+        "outputs": 2,
+        "x": 640,
+        "y": 140,
+        "wires": [
+            [
+                "routing_storage_out",
+                "routing_live_out"
+            ],
+            [
+                "routing_storage_out"
+            ]
+        ]
+    },
+    {
+        "id": "routing_storage_out",
+        "type": "link out",
+        "z": "tab_routing",
+        "name": "Storage out",
+        "mode": "link",
+        "links": [
+            "m4n1"
+        ],
+        "x": 900,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "routing_live_out",
+        "type": "link out",
+        "z": "tab_routing",
+        "name": "Live processing out",
+        "mode": "link",
+        "links": [
+            "aggregation_live_in"
+        ],
+        "x": 900,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "routing_diag_debug",
+        "type": "debug",
+        "z": "tab_routing",
+        "name": "Routing contract diagnostics",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 670,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "tab_aggregation",
+        "type": "tab",
+        "label": "Household Power Aggregation",
+        "disabled": false,
+        "info": "Stateless household power aggregation.\nAggregates each complete five-appliance live batch once to prevent false intermediate household totals, emitting identical isolated snapshots to 'Live readings out' and 'Alert processing out'."
+    },
+    {
+        "id": "aggregation_live_in",
+        "type": "link in",
+        "z": "tab_aggregation",
+        "name": "Live processing in",
+        "links": [
+            "routing_live_out"
+        ],
+        "x": 150,
+        "y": 160,
+        "wires": [
+            [
+                "aggregation_compute_total"
+            ]
+        ]
+    },
+    {
+        "id": "aggregation_compute_total",
+        "type": "function",
+        "z": "tab_aggregation",
+        "name": "Aggregate household power",
+        "func": "// Strictly stateless complete-batch household power aggregation.\n// Summing all five appliances for the same simulated timestamp in one pass\n// prevents false intermediate totals that occur when per-reading accumulators\n// mix an updated appliance (e.g. kettle ON) with a stale reading (e.g. aircon\n// not yet updated to OFF) within the same tick.\nconst LIVE_BATCH_SIZE = 5;\n\nfunction isPlainObject(value) {\n    return value !== null && typeof value === \"object\" && !Array.isArray(value);\n}\n\nfunction buildDiagnostic(reason) {\n    return {\n        payload: {\n            event: \"aggregation_contract_violation\",\n            reason: reason,\n            mode: typeof msg.mode === \"string\" ? msg.mode : typeof msg.mode,\n            readingCount: typeof msg.readingCount === \"number\" ? msg.readingCount : typeof msg.readingCount,\n            payloadLength: Array.isArray(msg.payload) ? msg.payload.length : null\n        }\n    };\n}\n\nfunction rejectInternal(reason) {\n    node.warn(\"Household power aggregation rejected internal message: \" + reason);\n    return [null, buildDiagnostic(reason)];\n}\n\ntry {\n    // Lightweight internal contract checks (upstream ingestion and routing handle full schema and mode filtering).\n    if (msg.mode !== \"live\") {\n        return rejectInternal(\"Aggregation accepts only 'live' mode batches\");\n    }\n    if (!Array.isArray(msg.payload) || msg.payload.length !== LIVE_BATCH_SIZE) {\n        return rejectInternal(\"Live aggregation batch must contain exactly 5 readings\");\n    }\n    if (typeof msg.readingCount !== \"number\" || !Number.isInteger(msg.readingCount) || msg.readingCount !== msg.payload.length) {\n        return rejectInternal(\"Internal readingCount must match payload array length\");\n    }\n\n    const readings = msg.payload;\n    let batchTimestamp = null;\n\n    for (let i = 0; i < readings.length; i++) {\n        const r = readings[i];\n        if (!isPlainObject(r)) {\n            return rejectInternal(\"Reading at index \" + i + \" must be a JSON object\");\n        }\n        if (typeof r.timestamp !== \"string\" || r.timestamp.length === 0) {\n            return rejectInternal(\"Reading at index \" + i + \" is missing a valid timestamp\");\n        }\n        if (batchTimestamp === null) {\n            batchTimestamp = r.timestamp;\n        } else if (r.timestamp !== batchTimestamp) {\n            return rejectInternal(\"All readings in a live aggregation batch must share one timestamp\");\n        }\n        if (typeof r.watts !== \"number\" || !Number.isFinite(r.watts) || r.watts < 0) {\n            return rejectInternal(\"Reading at index \" + i + \" must have finite non-negative watts\");\n        }\n    }\n\n    // Compute instantaneous total power from current batch watts only (never energy_kwh).\n    const rawTotal = readings.reduce((sum, reading) => sum + reading.watts, 0);\n    if (!Number.isFinite(rawTotal)) {\n        return rejectInternal(\"Aggregated household totalWatts is not finite\");\n    }\n\n    // Shallow-copy reading objects to preserve exact fields/order without mutating input.\n    const preservedReadings = readings.map(r => Object.assign({}, r));\n    const totalWatts = rawTotal === 0 ? 0 : rawTotal;\n\n    // Wiring output 1 to both Link Out nodes uses Node-RED's built-in message cloning\n    // so downstream mutations on one branch cannot affect the other.\n    const aggregatedMsg = {\n        payload: {\n            timestamp: batchTimestamp,\n            readings: preservedReadings,\n            totalWatts: totalWatts\n        }\n    };\n\n    return [aggregatedMsg, null];\n} catch (_err) {\n    return rejectInternal(\"Unexpected error during household power aggregation\");\n}",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 160,
+        "wires": [
+            [
+                "aggregation_live_readings_out",
+                "aggregation_alert_out"
+            ],
+            [
+                "aggregation_diag_debug"
+            ]
+        ]
+    },
+    {
+        "id": "aggregation_live_readings_out",
+        "type": "link out",
+        "z": "tab_aggregation",
+        "name": "Live readings out",
+        "mode": "link",
+        "links": [
+            "m4n2"
+        ],
+        "x": 740,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "aggregation_alert_out",
+        "type": "link out",
+        "z": "tab_aggregation",
+        "name": "Alert processing out",
+        "mode": "link",
+        "links": [
+            "household_alert_input",
+            "duration_input"
+        ],
+        "x": 740,
+        "y": 180,
+        "wires": []
+    },
+    {
+        "id": "aggregation_diag_debug",
+        "type": "debug",
+        "z": "tab_aggregation",
+        "name": "Aggregation contract diagnostics",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 750,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "tab_household_alerts",
+        "type": "tab",
+        "label": "Household Power Alerts",
+        "disabled": false,
+        "info": "Stateful household power alert engine.\nEvaluates aggregated live household snapshots against a configurable threshold (default 2000 W) with 90% recovery hysteresis (default 1800 W), edge-triggered active/recovered notifications, and nanosecond-precision simulated-time replay protection."
+    },
+    {
+        "id": "household_alert_input",
+        "type": "link in",
+        "z": "tab_household_alerts",
+        "name": "Household alert input",
+        "links": [
+            "aggregation_alert_out"
+        ],
+        "x": 160,
+        "y": 160,
+        "wires": [
+            [
+                "household_alert_evaluate"
+            ]
+        ]
+    },
+    {
+        "id": "household_alert_evaluate",
+        "type": "function",
+        "z": "tab_household_alerts",
+        "name": "Evaluate household power alert",
+        "func": "// Stateful household power alert engine with 90% hysteresis and simulated-time replay protection.\n// Uses Node-RED node context ('householdAlertState') so alert state persists across live ticks\n// while remaining isolated from prolonged appliance monitoring.\nconst DEFAULT_CONFIG = Object.freeze({\n    powerThresholdW: 2000,\n    recoveryRatio: 0.90\n});\nconst LIVE_READINGS_COUNT = 5;\nconst STATE_KEY = \"householdAlertState\";\nconst UTC_ISO_RE = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,9}))?Z$/;\n\nfunction isPlainObject(value) {\n    return value !== null && typeof value === \"object\" && !Array.isArray(value);\n}\n\n// Parse strict UTC ISO 8601 timestamp into exact epoch nanoseconds (BigInt).\n// Preserves full 1-9 fractional second precision and normalises equivalent instants\n// (e.g. '12:02:00Z' and '12:02:00.000Z' produce the same BigInt value).\nfunction parseUtcTimestampNs(value) {\n    if (typeof value !== \"string\") {\n        return null;\n    }\n    const m = UTC_ISO_RE.exec(value);\n    if (!m) {\n        return null;\n    }\n    const year = Number(m[1]);\n    const month = Number(m[2]);\n    const day = Number(m[3]);\n    const hour = Number(m[4]);\n    const minute = Number(m[5]);\n    const second = Number(m[6]);\n\n    if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) {\n        return null;\n    }\n    const isLeap = (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);\n    const daysInMonth = [31, isLeap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];\n    if (day < 1 || day > daysInMonth[month - 1]) {\n        return null;\n    }\n    const epochMs = Date.UTC(year, month - 1, day, hour, minute, second);\n    const dt = new Date(epochMs);\n    if (\n        dt.getUTCFullYear() !== year\n        || dt.getUTCMonth() !== month - 1\n        || dt.getUTCDate() !== day\n        || dt.getUTCHours() !== hour\n        || dt.getUTCMinutes() !== minute\n        || dt.getUTCSeconds() !== second\n    ) {\n        return null;\n    }\n    const fracNs = BigInt((m[7] || \"\").padEnd(9, \"0\"));\n    return BigInt(epochMs) * 1000000n + fracNs;\n}\n\n// Lightweight internal input validation (upstream ingestion and aggregation handle full record schema).\nfunction validateSnapshot(payload) {\n    if (!isPlainObject(payload)) {\n        return { ok: false, reason: \"Household snapshot payload must be an object\" };\n    }\n    const instantNs = parseUtcTimestampNs(payload.timestamp);\n    if (instantNs === null) {\n        return { ok: false, reason: \"Household snapshot must contain a valid UTC ISO 8601 timestamp\" };\n    }\n    if (typeof payload.totalWatts !== \"number\" || !Number.isFinite(payload.totalWatts) || payload.totalWatts < 0) {\n        return { ok: false, reason: \"Household snapshot totalWatts must be a finite non-negative number\" };\n    }\n    if (!Array.isArray(payload.readings) || payload.readings.length !== LIVE_READINGS_COUNT) {\n        return { ok: false, reason: \"Household snapshot readings must be an array of 5 readings\" };\n    }\n    return {\n        ok: true,\n        timestamp: payload.timestamp,\n        instantNs: instantNs,\n        totalWatts: payload.totalWatts === 0 ? 0 : payload.totalWatts\n    };\n}\n\n// Centralised runtime threshold retrieval from global context ('alertConfig').\n// Falls back safely to approved defaults when absent or invalid; recoveryRatio stays fixed at 90%.\nfunction resolveThresholdConfig() {\n    const rawCfg = global.get(\"alertConfig\");\n    let powerThresholdW = DEFAULT_CONFIG.powerThresholdW;\n    if (\n        isPlainObject(rawCfg)\n        && typeof rawCfg.powerThresholdW === \"number\"\n        && Number.isFinite(rawCfg.powerThresholdW)\n        && rawCfg.powerThresholdW > 0\n    ) {\n        powerThresholdW = rawCfg.powerThresholdW;\n    }\n    return {\n        powerThresholdW: powerThresholdW,\n        recoveryRatio: DEFAULT_CONFIG.recoveryRatio,\n        recoveryThresholdW: powerThresholdW * DEFAULT_CONFIG.recoveryRatio\n    };\n}\n\nfunction loadAlertState() {\n    const stored = context.get(STATE_KEY);\n    if (isPlainObject(stored) && typeof stored.active === \"boolean\") {\n        return {\n            active: stored.active,\n            lastEvaluatedTimestamp: typeof stored.lastEvaluatedTimestamp === \"string\" ? stored.lastEvaluatedTimestamp : null,\n            lastEvaluatedInstantNs: typeof stored.lastEvaluatedInstantNs === \"string\" ? stored.lastEvaluatedInstantNs : null\n        };\n    }\n    return {\n        active: false,\n        lastEvaluatedTimestamp: null,\n        lastEvaluatedInstantNs: null\n    };\n}\n\n// Hysteresis state machine: trigger strictly above threshold, recover at or below 90% of threshold.\n// Notifications fire only on NORMAL -> ACTIVE and ACTIVE -> NORMAL transitions.\nfunction evaluateTransition(wasActive, totalWatts, cfg) {\n    if (!wasActive) {\n        if (totalWatts > cfg.powerThresholdW) {\n            return { nextActive: true, transition: \"active\" };\n        }\n        return { nextActive: false, transition: null };\n    }\n    if (totalWatts <= cfg.recoveryThresholdW) {\n        return { nextActive: false, transition: \"recovered\" };\n    }\n    return { nextActive: true, transition: null };\n}\n\nfunction buildAlertNotification(transition, timestamp, totalWatts, powerThresholdW) {\n    const message = transition === \"active\"\n        ? \"High household power usage: \" + totalWatts + \" W exceeds the \" + powerThresholdW + \" W threshold.\"\n        : \"Household power usage has returned to normal at \" + totalWatts + \" W.\";\n    return {\n        payload: {\n            rule: \"household\",\n            state: transition,\n            timestamp: timestamp,\n            message: message\n        }\n    };\n}\n\nfunction buildDiagnostic(reason) {\n    return {\n        payload: {\n            event: \"household_alert_invalid_input\",\n            reason: reason\n        }\n    };\n}\n\ntry {\n    const validated = validateSnapshot(msg.payload);\n    if (!validated.ok) {\n        node.warn(\"Household power alerts rejected internal message: \" + validated.reason);\n        return [null, buildDiagnostic(validated.reason)];\n    }\n\n    const state = loadAlertState();\n\n    // Duplicate & out-of-order protection using simulated timestamps (no wall-clock cooldown).\n    if (state.lastEvaluatedInstantNs !== null) {\n        const lastNs = BigInt(state.lastEvaluatedInstantNs);\n        if (validated.instantNs <= lastNs) {\n            return [null, null];\n        }\n    }\n\n    const cfg = resolveThresholdConfig();\n    const result = evaluateTransition(state.active, validated.totalWatts, cfg);\n\n    // Advance lastEvaluatedTimestamp for every valid newer snapshot, even without a transition.\n    context.set(STATE_KEY, {\n        active: result.nextActive,\n        lastEvaluatedTimestamp: validated.timestamp,\n        lastEvaluatedInstantNs: validated.instantNs.toString()\n    });\n\n    if (result.nextActive) {\n        node.status({\n            fill: \"red\",\n            shape: \"dot\",\n            text: \"ACTIVE (\" + validated.totalWatts + \" W / \" + cfg.powerThresholdW + \" W)\"\n        });\n    } else {\n        node.status({\n            fill: \"green\",\n            shape: \"dot\",\n            text: \"NORMAL (\" + validated.totalWatts + \" W)\"\n        });\n    }\n\n    if (result.transition !== null) {\n        return [\n            buildAlertNotification(result.transition, validated.timestamp, validated.totalWatts, cfg.powerThresholdW),\n            null\n        ];\n    }\n    return [null, null];\n} catch (_err) {\n    node.warn(\"Household power alerts encountered an unexpected error\");\n    return [null, buildDiagnostic(\"Unexpected error evaluating household power alert\")];\n}",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "node.status({ fill: \"green\", shape: \"ring\", text: \"NORMAL\" });",
+        "finalize": "",
+        "libs": [],
+        "x": 440,
+        "y": 160,
+        "wires": [
+            [
+                "household_alert_alerts_out"
+            ],
+            [
+                "household_alert_diag_debug"
+            ]
+        ]
+    },
+    {
+        "id": "household_alert_alerts_out",
+        "type": "link out",
+        "z": "tab_household_alerts",
+        "name": "Alerts out",
+        "mode": "link",
+        "links": [
+            "451bccda07160538"
+        ],
+        "x": 740,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "household_alert_diag_debug",
+        "type": "debug",
+        "z": "tab_household_alerts",
+        "name": "Household alert diagnostics",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 760,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "tab_prolonged_usage",
+        "type": "tab",
+        "label": "Prolonged Usage Monitoring",
+        "disabled": false,
+        "info": "Stateful simulated-time prolonged appliance usage monitoring.\nIndependently tracks continuous ON duration for 'aircon' (default 240 simulated min) and 'lights' (default 180 simulated min) using aggregated live snapshots, emitting transition-only notifications via 'Prolonged alerts out'."
+    },
+    {
+        "id": "duration_input",
+        "type": "link in",
+        "z": "tab_prolonged_usage",
+        "name": "Prolonged usage input",
+        "links": [
+            "aggregation_alert_out"
+        ],
+        "x": 160,
+        "y": 160,
+        "wires": [
+            [
+                "duration_evaluate"
+            ]
+        ]
+    },
+    {
+        "id": "duration_evaluate",
+        "type": "function",
+        "z": "tab_prolonged_usage",
+        "name": "Evaluate prolonged appliance usage",
+        "func": "// Independent, stateful, simulated-time prolonged usage monitor for aircon and lights.\n// Uses Node-RED node context ('prolongedUsageState'), isolated from household alert state.\n// Duration is always computed from simulated timestamps (never reading counts or wall-clock timers).\nconst LIVE_READINGS_COUNT = 5;\nconst STATE_KEY = \"prolongedUsageState\";\nconst NS_PER_MINUTE = 60000000000n;\nconst UTC_ISO_RE = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,9}))?Z$/;\n\n// Deterministic evaluation order: aircon followed by lights.\nconst MONITORED_APPLIANCES = [\n    {\n        key: \"aircon\",\n        configField: \"airconDurationMin\",\n        defaultDurationMin: 240,\n        activePrefix: \"Air conditioner has been running continuously for \",\n        recoveredMessage: \"Air conditioner has been switched off.\"\n    },\n    {\n        key: \"lights\",\n        configField: \"lightsDurationMin\",\n        defaultDurationMin: 180,\n        activePrefix: \"Lights have been switched on continuously for \",\n        recoveredMessage: \"Lights have been switched off.\"\n    }\n];\n\nfunction isPlainObject(value) {\n    return value !== null && typeof value === \"object\" && !Array.isArray(value);\n}\n\n// Parse strict UTC ISO 8601 timestamp into exact epoch nanoseconds (BigInt),\n// matching household alert precision and treating equivalent instants (e.g. Z vs .000Z) identically.\nfunction parseUtcTimestampNs(value) {\n    if (typeof value !== \"string\") {\n        return null;\n    }\n    const m = UTC_ISO_RE.exec(value);\n    if (!m) {\n        return null;\n    }\n    const year = Number(m[1]);\n    const month = Number(m[2]);\n    const day = Number(m[3]);\n    const hour = Number(m[4]);\n    const minute = Number(m[5]);\n    const second = Number(m[6]);\n\n    if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) {\n        return null;\n    }\n    const isLeap = (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);\n    const daysInMonth = [31, isLeap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];\n    if (day < 1 || day > daysInMonth[month - 1]) {\n        return null;\n    }\n    const epochMs = Date.UTC(year, month - 1, day, hour, minute, second);\n    const dt = new Date(epochMs);\n    if (\n        dt.getUTCFullYear() !== year\n        || dt.getUTCMonth() !== month - 1\n        || dt.getUTCDate() !== day\n        || dt.getUTCHours() !== hour\n        || dt.getUTCMinutes() !== minute\n        || dt.getUTCSeconds() !== second\n    ) {\n        return null;\n    }\n    const fracNs = BigInt((m[7] || \"\").padEnd(9, \"0\"));\n    return BigInt(epochMs) * 1000000n + fracNs;\n}\n\nfunction durationMinutesToNs(durationMin) {\n    if (Number.isInteger(durationMin)) {\n        return BigInt(durationMin) * NS_PER_MINUTE;\n    }\n    return BigInt(Math.round(durationMin * 60000000000));\n}\n\nfunction formatElapsedDuration(elapsedNs) {\n    const totalMinutes = Number(elapsedNs) / 60000000000;\n    if (Math.abs(totalMinutes - Math.round(totalMinutes)) < 1e-6) {\n        const mins = Math.round(totalMinutes);\n        const hrs = Math.floor(mins / 60);\n        const rem = mins % 60;\n        if (hrs > 0 && rem === 0) {\n            return hrs + (hrs === 1 ? \" hour\" : \" hours\");\n        }\n        if (hrs > 0) {\n            return hrs + (hrs === 1 ? \" hour \" : \" hours \") + rem + (rem === 1 ? \" minute\" : \" minutes\");\n        }\n        return rem + (rem === 1 ? \" minute\" : \" minutes\");\n    }\n    const rounded = Number(totalMinutes.toFixed(2));\n    return rounded + (rounded === 1 ? \" minute\" : \" minutes\");\n}\n\n// Atomic lightweight contract validation before any appliance state is modified.\nfunction validateSnapshot(payload) {\n    if (!isPlainObject(payload)) {\n        return { ok: false, reason: \"Prolonged usage snapshot payload must be an object\" };\n    }\n    const instantNs = parseUtcTimestampNs(payload.timestamp);\n    if (instantNs === null) {\n        return { ok: false, reason: \"Snapshot must contain a valid UTC ISO 8601 timestamp\" };\n    }\n    if (!Array.isArray(payload.readings) || payload.readings.length !== LIVE_READINGS_COUNT) {\n        return { ok: false, reason: \"Snapshot readings must be an array of 5 readings\" };\n    }\n\n    const found = {};\n    for (let i = 0; i < payload.readings.length; i++) {\n        const r = payload.readings[i];\n        if (!isPlainObject(r)) {\n            return { ok: false, reason: \"Reading at index \" + i + \" must be an object\" };\n        }\n        if (r.appliance === \"aircon\" || r.appliance === \"lights\") {\n            if (Object.prototype.hasOwnProperty.call(found, r.appliance)) {\n                return { ok: false, reason: \"Duplicate monitored appliance reading: \" + r.appliance };\n            }\n            if (r.timestamp !== payload.timestamp) {\n                return { ok: false, reason: \"Monitored reading timestamp does not match snapshot timestamp\" };\n            }\n            if (typeof r.watts !== \"number\" || !Number.isFinite(r.watts) || r.watts < 0) {\n                return { ok: false, reason: \"Monitored reading watts must be a finite non-negative number\" };\n            }\n            found[r.appliance] = r.watts === 0 ? 0 : r.watts;\n        }\n    }\n\n    if (!Object.prototype.hasOwnProperty.call(found, \"aircon\") || !Object.prototype.hasOwnProperty.call(found, \"lights\")) {\n        return { ok: false, reason: \"Snapshot must contain exactly one aircon and one lights reading\" };\n    }\n\n    return {\n        ok: true,\n        timestamp: payload.timestamp,\n        instantNs: instantNs,\n        wattsByAppliance: found\n    };\n}\n\n// Independent per-appliance fallback configuration from global 'alertConfig'.\nfunction resolveDurationMinutes(spec) {\n    const rawCfg = global.get(\"alertConfig\");\n    if (isPlainObject(rawCfg)) {\n        const val = rawCfg[spec.configField];\n        if (typeof val === \"number\" && Number.isFinite(val) && val > 0) {\n            return val;\n        }\n    }\n    return spec.defaultDurationMin;\n}\n\nfunction defaultApplianceState() {\n    return {\n        startTimestamp: null,\n        startInstantNs: null,\n        alertActive: false\n    };\n}\n\nfunction loadState() {\n    const stored = context.get(STATE_KEY);\n    if (!isPlainObject(stored)) {\n        return {\n            aircon: defaultApplianceState(),\n            lights: defaultApplianceState(),\n            lastEvaluatedTimestamp: null,\n            lastEvaluatedInstantNs: null\n        };\n    }\n    function normalizeApp(raw) {\n        if (!isPlainObject(raw)) {\n            return defaultApplianceState();\n        }\n        return {\n            startTimestamp: typeof raw.startTimestamp === \"string\" ? raw.startTimestamp : null,\n            startInstantNs: typeof raw.startInstantNs === \"string\" ? raw.startInstantNs : null,\n            alertActive: raw.alertActive === true\n        };\n    }\n    return {\n        aircon: normalizeApp(stored.aircon),\n        lights: normalizeApp(stored.lights),\n        lastEvaluatedTimestamp: typeof stored.lastEvaluatedTimestamp === \"string\" ? stored.lastEvaluatedTimestamp : null,\n        lastEvaluatedInstantNs: typeof stored.lastEvaluatedInstantNs === \"string\" ? stored.lastEvaluatedInstantNs : null\n    };\n}\n\n// Reusable state-machine evaluator shared by aircon and lights.\nfunction evaluateAppliance(spec, appState, watts, timestamp, instantNs, durationMin) {\n    // Appliance switched OFF (watts === 0)\n    if (watts === 0) {\n        const nextState = defaultApplianceState();\n        if (appState.alertActive) {\n            return {\n                nextState: nextState,\n                notification: {\n                    payload: {\n                        rule: spec.key,\n                        state: \"recovered\",\n                        timestamp: timestamp,\n                        message: spec.recoveredMessage\n                    }\n                }\n            };\n        }\n        return { nextState: nextState, notification: null };\n    }\n\n    // Appliance ON (watts > 0): start a new session if previously OFF\n    if (appState.startInstantNs === null) {\n        return {\n            nextState: {\n                startTimestamp: timestamp,\n                startInstantNs: instantNs.toString(),\n                alertActive: false\n            },\n            notification: null\n        };\n    }\n\n    // Continuous ON session (including positive-to-positive wattage changes such as 1300 W -> 700 W)\n    const elapsedNs = instantNs - BigInt(appState.startInstantNs);\n    const thresholdNs = durationMinutesToNs(durationMin);\n\n    if (!appState.alertActive && elapsedNs >= thresholdNs) {\n        return {\n            nextState: {\n                startTimestamp: appState.startTimestamp,\n                startInstantNs: appState.startInstantNs,\n                alertActive: true\n            },\n            notification: {\n                payload: {\n                    rule: spec.key,\n                    state: \"active\",\n                    timestamp: timestamp,\n                    message: spec.activePrefix + formatElapsedDuration(elapsedNs) + \".\"\n                }\n            }\n        };\n    }\n\n    return {\n        nextState: {\n            startTimestamp: appState.startTimestamp,\n            startInstantNs: appState.startInstantNs,\n            alertActive: appState.alertActive\n        },\n        notification: null\n    };\n}\n\nfunction buildDiagnostic(reason) {\n    return {\n        payload: {\n            event: \"prolonged_usage_invalid_input\",\n            reason: reason\n        }\n    };\n}\n\ntry {\n    const validated = validateSnapshot(msg.payload);\n    if (!validated.ok) {\n        node.warn(\"Prolonged usage monitoring rejected internal message: \" + validated.reason);\n        return [null, buildDiagnostic(validated.reason)];\n    }\n\n    const state = loadState();\n\n    // Simulated-time replay protection: ignore duplicate, equivalent-instant, or older snapshots.\n    if (state.lastEvaluatedInstantNs !== null) {\n        const lastNs = BigInt(state.lastEvaluatedInstantNs);\n        if (validated.instantNs <= lastNs) {\n            return [null, null];\n        }\n    }\n\n    const nextState = {\n        aircon: state.aircon,\n        lights: state.lights,\n        lastEvaluatedTimestamp: validated.timestamp,\n        lastEvaluatedInstantNs: validated.instantNs.toString()\n    };\n    const notifications = [];\n\n    for (let i = 0; i < MONITORED_APPLIANCES.length; i++) {\n        const spec = MONITORED_APPLIANCES[i];\n        const durationMin = resolveDurationMinutes(spec);\n        const outcome = evaluateAppliance(\n            spec,\n            state[spec.key],\n            validated.wattsByAppliance[spec.key],\n            validated.timestamp,\n            validated.instantNs,\n            durationMin\n        );\n        nextState[spec.key] = outcome.nextState;\n        if (outcome.notification !== null) {\n            notifications.push(outcome.notification);\n        }\n    }\n\n    context.set(STATE_KEY, nextState);\n\n    const activeRules = MONITORED_APPLIANCES.filter(s => nextState[s.key].alertActive).map(s => s.key);\n    const runningRules = MONITORED_APPLIANCES.filter(s => nextState[s.key].startInstantNs !== null).map(s => s.key);\n    if (activeRules.length > 0) {\n        node.status({ fill: \"red\", shape: \"dot\", text: \"ALERT: \" + activeRules.join(\", \") });\n    } else if (runningRules.length > 0) {\n        node.status({ fill: \"yellow\", shape: \"ring\", text: \"Tracking: \" + runningRules.join(\", \") });\n    } else {\n        node.status({ fill: \"green\", shape: \"dot\", text: \"Idle\" });\n    }\n\n    // Returning an array of messages on output 1 causes Node-RED to emit each notification separately.\n    return [notifications.length > 0 ? notifications : null, null];\n} catch (_err) {\n    node.warn(\"Prolonged usage monitoring encountered an unexpected error\");\n    return [null, buildDiagnostic(\"Unexpected error evaluating prolonged appliance usage\")];\n}",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "node.status({ fill: \"green\", shape: \"ring\", text: \"Idle\" });",
+        "finalize": "",
+        "libs": [],
+        "x": 450,
+        "y": 160,
+        "wires": [
+            [
+                "duration_alerts_out"
+            ],
+            [
+                "duration_diag_debug"
+            ]
+        ]
+    },
+    {
+        "id": "duration_alerts_out",
+        "type": "link out",
+        "z": "tab_prolonged_usage",
+        "name": "Prolonged alerts out",
+        "mode": "link",
+        "links": [
+            "451bccda07160538"
+        ],
+        "x": 750,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "duration_diag_debug",
+        "type": "debug",
+        "z": "tab_prolonged_usage",
+        "name": "Prolonged usage diagnostics",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 770,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "tab_configuration",
+        "type": "tab",
+        "label": "Alert Configuration",
+        "disabled": false,
+        "info": "Centralised runtime alert threshold configuration management.\nInitialises approved default alert thresholds in global context ('alertConfig') on startup without overwriting valid runtime settings on partial redeployments, validates complete configuration updates atomically against an explicit three-field allowlist, and emits clean acknowledgement events via 'Configuration status out'."
+    },
+    {
+        "id": "config_startup_inject",
+        "type": "inject",
+        "z": "tab_configuration",
+        "name": "Startup configuration sync",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "str",
+        "x": 160,
+        "y": 100,
+        "wires": [
+            [
+                "config_init"
+            ]
+        ]
+    },
+    {
+        "id": "config_init",
+        "type": "function",
+        "z": "tab_configuration",
+        "name": "Initialise default configuration",
+        "func": "// Ensure global 'alertConfig' holds a valid configuration and publish the effective\n// settings on startup once Link In receivers across tabs are registered.\n// Preserves valid runtime settings during partial flow redeployments.\nconst CONFIG_KEY = \"alertConfig\";\nconst ALLOWED_KEYS = [\"powerThresholdW\", \"airconDurationMin\", \"lightsDurationMin\"];\nconst DEFAULT_CONFIG = Object.freeze({\n    powerThresholdW: 2000,\n    airconDurationMin: 240,\n    lightsDurationMin: 180\n});\n\nfunction isPlainObject(value) {\n    return value !== null && typeof value === \"object\" && !Array.isArray(value) && Object.prototype.toString.call(value) === \"[object Object]\";\n}\n\nfunction isPositiveFiniteNumber(value) {\n    return typeof value === \"number\" && Number.isFinite(value) && value > 0;\n}\n\nfunction isValidConfiguration(candidate) {\n    if (!isPlainObject(candidate)) {\n        return false;\n    }\n    const keys = Object.keys(candidate);\n    if (keys.length !== ALLOWED_KEYS.length) {\n        return false;\n    }\n    for (let i = 0; i < ALLOWED_KEYS.length; i++) {\n        const key = ALLOWED_KEYS[i];\n        if (!Object.prototype.hasOwnProperty.call(candidate, key) || !isPositiveFiniteNumber(candidate[key])) {\n            return false;\n        }\n    }\n    return true;\n}\n\nfunction cloneSettings(source) {\n    return {\n        powerThresholdW: source.powerThresholdW,\n        airconDurationMin: source.airconDurationMin,\n        lightsDurationMin: source.lightsDurationMin\n    };\n}\n\nconst existing = global.get(CONFIG_KEY);\nlet effective;\nif (isValidConfiguration(existing)) {\n    effective = cloneSettings(existing);\n} else {\n    effective = cloneSettings(DEFAULT_CONFIG);\n    global.set(CONFIG_KEY, cloneSettings(effective));\n}\n\nnode.status({\n    fill: \"blue\",\n    shape: \"dot\",\n    text: effective.powerThresholdW + \" W / \" + effective.airconDurationMin + \" m / \" + effective.lightsDurationMin + \" m\"\n});\n\n// Return a detached copy so downstream mutation cannot affect stored global settings.\nreturn {\n    payload: {\n        accepted: true,\n        settings: cloneSettings(effective),\n        error: null\n    }\n};",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "// Seed defaults immediately during node startup if no valid configuration exists yet,\n// so alert engines see valid 'alertConfig' even before the 0.1s startup inject fires.\nconst CONFIG_KEY = \"alertConfig\";\nconst ALLOWED_KEYS = [\"powerThresholdW\", \"airconDurationMin\", \"lightsDurationMin\"];\nconst DEFAULT_CONFIG = Object.freeze({\n    powerThresholdW: 2000,\n    airconDurationMin: 240,\n    lightsDurationMin: 180\n});\n\nfunction isValid(candidate) {\n    if (candidate === null || typeof candidate !== \"object\" || Array.isArray(candidate) || Object.prototype.toString.call(candidate) !== \"[object Object]\") {\n        return false;\n    }\n    const keys = Object.keys(candidate);\n    if (keys.length !== ALLOWED_KEYS.length) {\n        return false;\n    }\n    for (let i = 0; i < ALLOWED_KEYS.length; i++) {\n        const key = ALLOWED_KEYS[i];\n        const val = candidate[key];\n        if (!Object.prototype.hasOwnProperty.call(candidate, key) || typeof val !== \"number\" || !Number.isFinite(val) || val <= 0) {\n            return false;\n        }\n    }\n    return true;\n}\n\nconst existing = global.get(CONFIG_KEY);\nconst effective = isValid(existing)\n    ? { powerThresholdW: existing.powerThresholdW, airconDurationMin: existing.airconDurationMin, lightsDurationMin: existing.lightsDurationMin }\n    : { powerThresholdW: DEFAULT_CONFIG.powerThresholdW, airconDurationMin: DEFAULT_CONFIG.airconDurationMin, lightsDurationMin: DEFAULT_CONFIG.lightsDurationMin };\n\nif (!isValid(existing)) {\n    global.set(CONFIG_KEY, effective);\n}\n\nnode.status({\n    fill: \"blue\",\n    shape: \"ring\",\n    text: effective.powerThresholdW + \" W / \" + effective.airconDurationMin + \" m / \" + effective.lightsDurationMin + \" m\"\n});",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 100,
+        "wires": [
+            [
+                "config_status_out"
+            ]
+        ]
+    },
+    {
+        "id": "config_in",
+        "type": "link in",
+        "z": "tab_configuration",
+        "name": "Configuration in",
+        "links": [
+            "m4lo"
+        ],
+        "x": 150,
+        "y": 200,
+        "wires": [
+            [
+                "config_validate"
+            ]
+        ]
+    },
+    {
+        "id": "config_validate",
+        "type": "function",
+        "z": "tab_configuration",
+        "name": "Validate configuration update",
+        "func": "// Stateless atomic validator for alert threshold configuration updates.\n// Enforces an explicit allowlist of the three approved threshold settings.\n// recoveryRatio is fixed at 0.90 inside the household power alert engine and is explicitly rejected here.\nconst ALLOWED_KEYS = [\"powerThresholdW\", \"airconDurationMin\", \"lightsDurationMin\"];\n\nfunction isPlainObject(value) {\n    return value !== null && typeof value === \"object\" && !Array.isArray(value) && Object.prototype.toString.call(value) === \"[object Object]\";\n}\n\nfunction isPositiveFiniteNumber(value) {\n    return typeof value === \"number\" && Number.isFinite(value) && value > 0;\n}\n\nfunction validatePayload(payload) {\n    if (!isPlainObject(payload)) {\n        return {\n            valid: false,\n            error: \"Configuration payload must be a plain object containing powerThresholdW, airconDurationMin, and lightsDurationMin.\"\n        };\n    }\n\n    const keys = Object.keys(payload);\n    if (keys.length === 0) {\n        return {\n            valid: false,\n            error: \"Configuration object must not be empty; required fields: powerThresholdW, airconDurationMin, lightsDurationMin.\"\n        };\n    }\n\n    const unsupported = keys.filter(k => ALLOWED_KEYS.indexOf(k) === -1);\n    if (unsupported.length > 0) {\n        if (unsupported.indexOf(\"recoveryRatio\") !== -1) {\n            return {\n                valid: false,\n                error: \"Unsupported configuration property: recoveryRatio (recoveryRatio is fixed at 0.90 and cannot be configured).\"\n            };\n        }\n        return {\n            valid: false,\n            error: \"Unsupported configuration property: \" + unsupported.join(\", \") + \".\"\n        };\n    }\n\n    const cleanSettings = {};\n    for (let i = 0; i < ALLOWED_KEYS.length; i++) {\n        const key = ALLOWED_KEYS[i];\n        if (!Object.prototype.hasOwnProperty.call(payload, key) || payload[key] === undefined) {\n            return {\n                valid: false,\n                error: key + \" is required.\"\n            };\n        }\n        const val = payload[key];\n        if (!isPositiveFiniteNumber(val)) {\n            return {\n                valid: false,\n                error: key + \" must be a finite positive number.\"\n            };\n        }\n        cleanSettings[key] = val;\n    }\n\n    return {\n        valid: true,\n        settings: cleanSettings\n    };\n}\n\ntry {\n    const result = validatePayload(msg.payload);\n    return { payload: result };\n} catch (_err) {\n    return {\n        payload: {\n            valid: false,\n            error: \"Unexpected error validating configuration payload.\"\n        }\n    };\n}",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 200,
+        "wires": [
+            [
+                "config_apply"
+            ]
+        ]
+    },
+    {
+        "id": "config_apply",
+        "type": "function",
+        "z": "tab_configuration",
+        "name": "Apply configuration and acknowledge",
+        "func": "// Atomically updates global 'alertConfig' on valid input, preserves previous effective\n// settings on invalid input, and emits a detached acknowledgement object.\nconst CONFIG_KEY = \"alertConfig\";\nconst ALLOWED_KEYS = [\"powerThresholdW\", \"airconDurationMin\", \"lightsDurationMin\"];\nconst DEFAULT_CONFIG = Object.freeze({\n    powerThresholdW: 2000,\n    airconDurationMin: 240,\n    lightsDurationMin: 180\n});\n\nfunction isPlainObject(value) {\n    return value !== null && typeof value === \"object\" && !Array.isArray(value) && Object.prototype.toString.call(value) === \"[object Object]\";\n}\n\nfunction isPositiveFiniteNumber(value) {\n    return typeof value === \"number\" && Number.isFinite(value) && value > 0;\n}\n\nfunction isValidConfiguration(candidate) {\n    if (!isPlainObject(candidate)) {\n        return false;\n    }\n    const keys = Object.keys(candidate);\n    if (keys.length !== ALLOWED_KEYS.length) {\n        return false;\n    }\n    for (let i = 0; i < ALLOWED_KEYS.length; i++) {\n        const key = ALLOWED_KEYS[i];\n        if (!Object.prototype.hasOwnProperty.call(candidate, key) || !isPositiveFiniteNumber(candidate[key])) {\n            return false;\n        }\n    }\n    return true;\n}\n\nfunction cloneSettings(source) {\n    return {\n        powerThresholdW: source.powerThresholdW,\n        airconDurationMin: source.airconDurationMin,\n        lightsDurationMin: source.lightsDurationMin\n    };\n}\n\nfunction readEffectiveConfig() {\n    const existing = global.get(CONFIG_KEY);\n    if (isValidConfiguration(existing)) {\n        return cloneSettings(existing);\n    }\n    const fallback = cloneSettings(DEFAULT_CONFIG);\n    global.set(CONFIG_KEY, cloneSettings(fallback));\n    return fallback;\n}\n\nconst result = msg.payload;\nif (isPlainObject(result) && result.valid === true && isValidConfiguration(result.settings)) {\n    const storedCopy = cloneSettings(result.settings);\n    global.set(CONFIG_KEY, storedCopy);\n\n    node.status({\n        fill: \"green\",\n        shape: \"dot\",\n        text: storedCopy.powerThresholdW + \" W / \" + storedCopy.airconDurationMin + \" m / \" + storedCopy.lightsDurationMin + \" m\"\n    });\n\n    return {\n        payload: {\n            accepted: true,\n            settings: cloneSettings(storedCopy),\n            error: null\n        }\n    };\n}\n\nconst preserved = readEffectiveConfig();\nconst errorMessage = (isPlainObject(result) && typeof result.error === \"string\" && result.error.length > 0)\n    ? result.error\n    : \"Invalid configuration payload.\";\n\nnode.status({\n    fill: \"red\",\n    shape: \"ring\",\n    text: \"Rejected (\" + preserved.powerThresholdW + \" W kept)\"\n});\n\nreturn {\n    payload: {\n        accepted: false,\n        settings: cloneSettings(preserved),\n        error: errorMessage\n    }\n};",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 650,
+        "y": 200,
+        "wires": [
+            [
+                "config_status_out"
+            ]
+        ]
+    },
+    {
+        "id": "config_status_out",
+        "type": "link out",
+        "z": "tab_configuration",
+        "name": "Configuration status out",
+        "mode": "link",
+        "links": [
+            "m4n4"
+        ],
+        "x": 910,
+        "y": 150,
+        "wires": []
+    },
+    {
+        "id": "tab_analysis_polling",
+        "type": "tab",
+        "label": "Analysis API Polling",
+        "disabled": false,
+        "info": "Scheduled HTTP polling and availability reporting for the Flask analysis service.\nPolls GET http://127.0.0.1:5000/analysis every 10 real seconds with a 5-second request timeout, prevents overlapping requests via flow-scoped request locking, validates the four-field analysis response contract, isolates failures from live monitoring, and publishes results and availability independently via 'Analysis out' and 'Analysis status out'."
+    },
+    {
+        "id": "analysis_poll_inject",
+        "type": "inject",
+        "z": "tab_analysis_polling",
+        "name": "Poll every 10s (real time)",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "10",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.2,
+        "topic": "",
+        "payload": "",
+        "payloadType": "str",
+        "x": 160,
+        "y": 140,
+        "wires": [
+            [
+                "analysis_prepare"
+            ]
+        ]
+    },
+    {
+        "id": "analysis_prepare",
+        "type": "function",
+        "z": "tab_analysis_polling",
+        "name": "Acquire lock and prepare GET",
+        "func": "// Real-time polling scheduler gate and request builder.\n// Uses real wall-clock scheduling (never simulated appliance timestamps).\n// Prevents overlapping HTTP GET requests via flow-scoped lock state without\n// emitting false unavailable notifications when a tick is skipped.\nconst ANALYSIS_ENDPOINT = \"http://127.0.0.1:5000/analysis\";\nconst REQUEST_TIMEOUT_MS = 5000;\nconst WATCHDOG_MS = Math.max(REQUEST_TIMEOUT_MS * 3, REQUEST_TIMEOUT_MS + 5000);\nconst POLL_STATE_KEY = \"analysisPollState\";\n\nfunction loadState() {\n    const raw = flow.get(POLL_STATE_KEY);\n    if (raw && typeof raw === \"object\" && !Array.isArray(raw)) {\n        return {\n            inFlight: raw.inFlight === true,\n            requestId: typeof raw.requestId === \"number\" ? raw.requestId : null,\n            startedAt: typeof raw.startedAt === \"number\" ? raw.startedAt : null,\n            sequence: typeof raw.sequence === \"number\" ? raw.sequence : 0,\n            lastCompletedRequestId: typeof raw.lastCompletedRequestId === \"number\" ? raw.lastCompletedRequestId : 0\n        };\n    }\n    return {\n        inFlight: false,\n        requestId: null,\n        startedAt: null,\n        sequence: 0,\n        lastCompletedRequestId: 0\n    };\n}\n\nconst state = loadState();\nconst now = Date.now();\n\nif (state.inFlight) {\n    const elapsedMs = typeof state.startedAt === \"number\" ? (now - state.startedAt) : 0;\n    if (elapsedMs < WATCHDOG_MS) {\n        // An earlier request is still active within normal bounds; skip silently.\n        return null;\n    }\n    // Watchdog recovery: allow polling to resume if a lock was somehow orphaned.\n    // Any late callback from the expired requestId will be ignored by the stale guard.\n    node.warn(\"Analysis polling watchdog recovered stale lock for request #\" + state.requestId);\n}\n\nconst nextId = state.sequence + 1;\nflow.set(POLL_STATE_KEY, {\n    inFlight: true,\n    requestId: nextId,\n    startedAt: now,\n    sequence: nextId,\n    lastCompletedRequestId: state.lastCompletedRequestId\n});\n\nnode.status({\n    fill: \"blue\",\n    shape: \"dot\",\n    text: \"Requesting analysis #\" + nextId\n});\n\n// Dispatch a clean GET request with explicit Node-RED 5.0.12 requestTimeout (ms),\n// no request body, and no credentials.\nreturn {\n    method: \"GET\",\n    url: ANALYSIS_ENDPOINT,\n    requestTimeout: REQUEST_TIMEOUT_MS,\n    analysisRequestId: nextId\n};",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "node.status({ fill: \"blue\", shape: \"ring\", text: \"Idle\" });",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 140,
+        "wires": [
+            [
+                "analysis_http_req"
+            ]
+        ]
+    },
+    {
+        "id": "analysis_http_req",
+        "type": "http request",
+        "z": "tab_analysis_polling",
+        "name": "GET /analysis",
+        "method": "GET",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": true,
+        "headers": [],
+        "x": 650,
+        "y": 140,
+        "wires": [
+            [
+                "analysis_handle_response"
+            ]
+        ]
+    },
+    {
+        "id": "analysis_catch",
+        "type": "catch",
+        "z": "tab_analysis_polling",
+        "name": "Catch analysis HTTP errors",
+        "scope": [
+            "analysis_http_req"
+        ],
+        "uncaught": false,
+        "x": 410,
+        "y": 280,
+        "wires": [
+            [
+                "analysis_handle_error"
+            ]
+        ]
+    },
+    {
+        "id": "analysis_handle_response",
+        "type": "function",
+        "z": "tab_analysis_polling",
+        "name": "Validate analysis response",
+        "func": "// Validate GET /analysis HTTP responses, release the active request lock,\n// ignore stale late responses, and distinguish valid zero-cost / empty datasets\n// from service or schema failures.\nconst POLL_STATE_KEY = \"analysisPollState\";\nconst PEAK_HOUR_RE = /^(?:[01]\\d|2[0-3]):00$/;\n\nfunction isPlainObject(value) {\n    return value !== null\n        && typeof value === \"object\"\n        && !Array.isArray(value)\n        && Object.prototype.toString.call(value) === \"[object Object]\";\n}\n\nfunction hasOwn(obj, key) {\n    return Object.prototype.hasOwnProperty.call(obj, key);\n}\n\nfunction loadState() {\n    const raw = flow.get(POLL_STATE_KEY);\n    if (raw && typeof raw === \"object\" && !Array.isArray(raw)) {\n        return {\n            inFlight: raw.inFlight === true,\n            requestId: typeof raw.requestId === \"number\" ? raw.requestId : null,\n            startedAt: typeof raw.startedAt === \"number\" ? raw.startedAt : null,\n            sequence: typeof raw.sequence === \"number\" ? raw.sequence : 0,\n            lastCompletedRequestId: typeof raw.lastCompletedRequestId === \"number\" ? raw.lastCompletedRequestId : 0\n        };\n    }\n    return {\n        inFlight: false,\n        requestId: null,\n        startedAt: null,\n        sequence: 0,\n        lastCompletedRequestId: 0\n    };\n}\n\nfunction releaseLockIfOwner(reqId) {\n    if (typeof reqId !== \"number\" || !Number.isInteger(reqId) || reqId <= 0) {\n        return { owned: false, reason: \"missing_request_id\" };\n    }\n    const state = loadState();\n    if (!state.inFlight || state.requestId !== reqId) {\n        return { owned: false, reason: \"stale_request\" };\n    }\n    flow.set(POLL_STATE_KEY, {\n        inFlight: false,\n        requestId: null,\n        startedAt: null,\n        sequence: state.sequence,\n        lastCompletedRequestId: Math.max(state.lastCompletedRequestId, reqId)\n    });\n    return { owned: true };\n}\n\nfunction validateAnalysisBody(rawBody) {\n    if (typeof rawBody !== \"string\" || rawBody.trim().length === 0) {\n        return { ok: false, reason: \"Empty analysis response body\" };\n    }\n    let parsed;\n    try {\n        parsed = JSON.parse(rawBody);\n    } catch (_err) {\n        return { ok: false, reason: \"Malformed JSON in analysis response\" };\n    }\n    if (!isPlainObject(parsed)) {\n        return { ok: false, reason: \"Analysis response body must be a JSON object\" };\n    }\n    if (!hasOwn(parsed, \"cost\") || typeof parsed.cost !== \"number\" || !Number.isFinite(parsed.cost) || parsed.cost < 0) {\n        return { ok: false, reason: \"cost must be a finite non-negative number\" };\n    }\n    if (!hasOwn(parsed, \"peakHour\") || typeof parsed.peakHour !== \"string\" || (parsed.peakHour !== \"N/A\" && !PEAK_HOUR_RE.test(parsed.peakHour))) {\n        return { ok: false, reason: \"peakHour must be HH:00 (00:00-23:00) or 'N/A'\" };\n    }\n    if (!hasOwn(parsed, \"tip\") || typeof parsed.tip !== \"string\" || parsed.tip.trim().length === 0) {\n        return { ok: false, reason: \"tip must be a non-empty string\" };\n    }\n    if (!hasOwn(parsed, \"forecast\")) {\n        return { ok: false, reason: \"forecast is required\" };\n    }\n    const forecast = parsed.forecast;\n    if (forecast !== null && (typeof forecast !== \"number\" || !Number.isFinite(forecast) || forecast < 0)) {\n        return { ok: false, reason: \"forecast must be a finite non-negative number or null\" };\n    }\n\n    // Forward only the four agreed fields (preserving numeric types and null).\n    return {\n        ok: true,\n        data: {\n            cost: parsed.cost === 0 ? 0 : parsed.cost,\n            peakHour: parsed.peakHour,\n            tip: parsed.tip,\n            forecast: forecast === null ? null : (forecast === 0 ? 0 : forecast)\n        }\n    };\n}\n\nconst reqId = msg.analysisRequestId;\nconst lockResult = releaseLockIfOwner(reqId);\nif (!lockResult.owned) {\n    // Late or unexpected response: never overwrite newer results or release another request's lock.\n    return [\n        null,\n        null,\n        { payload: { event: \"analysis_stale_response_ignored\", requestId: reqId, reason: lockResult.reason } }\n    ];\n}\n\ntry {\n    if (msg.statusCode !== 200) {\n        node.status({\n            fill: \"red\",\n            shape: \"ring\",\n            text: \"Unavailable (HTTP \" + msg.statusCode + \")\"\n        });\n        return [\n            null,\n            { payload: { available: false } },\n            { payload: { event: \"analysis_http_error\", statusCode: msg.statusCode, requestId: reqId } }\n        ];\n    }\n\n    const checked = validateAnalysisBody(msg.payload);\n    if (!checked.ok) {\n        node.status({\n            fill: \"red\",\n            shape: \"ring\",\n            text: \"Unavailable (invalid response)\"\n        });\n        return [\n            null,\n            { payload: { available: false } },\n            { payload: { event: \"analysis_invalid_response\", reason: checked.reason, requestId: reqId } }\n        ];\n    }\n\n    node.status({\n        fill: \"green\",\n        shape: \"dot\",\n        text: \"Available (cost: \" + checked.data.cost + \")\"\n    });\n\n    // Valid HTTP 200 (including zero-cost empty dataset): emit result and available=true separately.\n    return [\n        { payload: checked.data },\n        { payload: { available: true } },\n        null\n    ];\n} catch (_err) {\n    node.status({ fill: \"red\", shape: \"ring\", text: \"Unavailable (validation error)\" });\n    return [\n        null,\n        { payload: { available: false } },\n        { payload: { event: \"analysis_validation_exception\", requestId: reqId } }\n    ];\n}",
+        "outputs": 3,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "node.status({ fill: \"blue\", shape: \"ring\", text: \"Waiting for first poll\" });",
+        "finalize": "",
+        "libs": [],
+        "x": 900,
+        "y": 140,
+        "wires": [
+            [
+                "analysis_out"
+            ],
+            [
+                "analysis_status_out"
+            ],
+            [
+                "analysis_diag_debug"
+            ]
+        ]
+    },
+    {
+        "id": "analysis_handle_error",
+        "type": "function",
+        "z": "tab_analysis_polling",
+        "name": "Handle analysis request error",
+        "func": "// Handle network, timeout, and unexpected HTTP Request node failures caught by\n// the scoped Catch node (senderr=true guarantees this path is mutually exclusive\n// with normal responses, preventing duplicate unavailable events).\nconst POLL_STATE_KEY = \"analysisPollState\";\n\nfunction loadState() {\n    const raw = flow.get(POLL_STATE_KEY);\n    if (raw && typeof raw === \"object\" && !Array.isArray(raw)) {\n        return {\n            inFlight: raw.inFlight === true,\n            requestId: typeof raw.requestId === \"number\" ? raw.requestId : null,\n            startedAt: typeof raw.startedAt === \"number\" ? raw.startedAt : null,\n            sequence: typeof raw.sequence === \"number\" ? raw.sequence : 0,\n            lastCompletedRequestId: typeof raw.lastCompletedRequestId === \"number\" ? raw.lastCompletedRequestId : 0\n        };\n    }\n    return {\n        inFlight: false,\n        requestId: null,\n        startedAt: null,\n        sequence: 0,\n        lastCompletedRequestId: 0\n    };\n}\n\nfunction classifyError(m) {\n    const rawText = String(\n        (m.error && m.error.message) || m.statusCode || \"request_error\"\n    );\n    const upper = rawText.toUpperCase();\n    if (upper.indexOf(\"TIMEDOUT\") !== -1 || upper.indexOf(\"NO RESPONSE\") !== -1 || upper.indexOf(\"TIMEOUT\") !== -1) {\n        return \"timeout\";\n    }\n    if (upper.indexOf(\"ECONNREFUSED\") !== -1) {\n        return \"connection_refused\";\n    }\n    if (upper.indexOf(\"ECONNRESET\") !== -1 || upper.indexOf(\"HANG UP\") !== -1) {\n        return \"connection_reset\";\n    }\n    return \"request_error\";\n}\n\nconst reqId = msg.analysisRequestId;\nconst state = loadState();\nif (typeof reqId !== \"number\" || !state.inFlight || state.requestId !== reqId) {\n    // Stale error from an expired/completed request: do not touch current lock or emit duplicate status.\n    return [\n        null,\n        { payload: { event: \"analysis_stale_error_ignored\", requestId: reqId } }\n    ];\n}\n\nflow.set(POLL_STATE_KEY, {\n    inFlight: false,\n    requestId: null,\n    startedAt: null,\n    sequence: state.sequence,\n    lastCompletedRequestId: Math.max(state.lastCompletedRequestId, reqId)\n});\n\nconst reason = classifyError(msg);\nnode.status({\n    fill: \"red\",\n    shape: \"ring\",\n    text: \"Unavailable (\" + reason + \")\"\n});\n\nreturn [\n    { payload: { available: false } },\n    { payload: { event: \"analysis_request_error\", reason: reason, requestId: reqId } }\n];",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 690,
+        "y": 280,
+        "wires": [
+            [
+                "analysis_status_out"
+            ],
+            [
+                "analysis_diag_debug"
+            ]
+        ]
+    },
+    {
+        "id": "analysis_out",
+        "type": "link out",
+        "z": "tab_analysis_polling",
+        "name": "Analysis out",
+        "mode": "link",
+        "links": [
+            "5d02b22744214542"
+        ],
+        "x": 1170,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "analysis_status_out",
+        "type": "link out",
+        "z": "tab_analysis_polling",
+        "name": "Analysis status out",
+        "mode": "link",
+        "links": [
+            "m4n3"
+        ],
+        "x": 1190,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "analysis_diag_debug",
+        "type": "debug",
+        "z": "tab_analysis_polling",
+        "name": "Analysis diagnostics",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1200,
+        "y": 240,
+        "wires": []
     },
     {
         "id": "95ee906f1c6aa3d6",

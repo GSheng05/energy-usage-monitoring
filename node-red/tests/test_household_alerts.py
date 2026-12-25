@@ -1,4 +1,4 @@
-"""Automated integration tests for M2 stateful household alert engine & hysteresis.
+"""Automated integration tests for the stateful household power alert engine and hysteresis.
 
 Runs all four real Node-RED staging flows (``ingestion.json``, ``routing.json``,
 ``aggregation.json``, and ``household_alerts.json``) together inside an isolated
@@ -26,10 +26,10 @@ from typing import Any
 
 
 NODE_RED_DIR = Path(__file__).resolve().parents[1]
-INGESTION_FLOW_PATH = NODE_RED_DIR / "m2" / "ingestion.json"
-ROUTING_FLOW_PATH = NODE_RED_DIR / "m2" / "routing.json"
-AGGREGATION_FLOW_PATH = NODE_RED_DIR / "m2" / "aggregation.json"
-ALERTS_FLOW_PATH = NODE_RED_DIR / "m2" / "household_alerts.json"
+INGESTION_FLOW_PATH = NODE_RED_DIR / "flows" / "ingestion.json"
+ROUTING_FLOW_PATH = NODE_RED_DIR / "flows" / "routing.json"
+AGGREGATION_FLOW_PATH = NODE_RED_DIR / "flows" / "aggregation.json"
+ALERTS_FLOW_PATH = NODE_RED_DIR / "flows" / "household_alerts.json"
 NODE_RED_ENTRY = NODE_RED_DIR / "node_modules" / "node-red" / "red.js"
 
 
@@ -76,7 +76,7 @@ def _build_alerts_test_harness(
     hal_input_id: str,
 ) -> list[dict[str, Any]]:
     """Build test-only receivers, config setter, and internal injector in temp runtime."""
-    tab_id = "m2_hal_test_harness_tab"
+    tab_id = "household_alert_test_harness_tab"
 
     alert_capture_code = "\n".join([
         "const events = flow.get('alertEvents') || [];",
@@ -138,7 +138,7 @@ def _build_alerts_test_harness(
         "flow.set('dashboardEvents', []);",
         "flow.set('storageEvents', []);",
         "flow.set('diagEvents', []);",
-        "global.set('m2Config', undefined);",
+        "global.set('alertConfig', undefined);",
         "msg.statusCode = 200;",
         "msg.headers = { 'content-type': 'application/json; charset=utf-8' };",
         "msg.payload = { reset: true };",
@@ -148,9 +148,9 @@ def _build_alerts_test_harness(
     set_config_code = "\n".join([
         "const spec = msg.payload || {};",
         "if (spec.clear) {",
-        "    global.set('m2Config', undefined);",
+        "    global.set('alertConfig', undefined);",
         "} else {",
-        "    global.set('m2Config', spec.config);",
+        "    global.set('alertConfig', spec.config);",
         "}",
         "msg.statusCode = 200;",
         "msg.headers = { 'content-type': 'application/json; charset=utf-8' };",
@@ -181,17 +181,17 @@ def _build_alerts_test_harness(
             "info": "Temporary test-only receivers, config setter and internal injector.",
         },
         {
-            "id": "m2_hal_test_alerts_in",
+            "id": "household_alert_test_alerts_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test alerts in",
             "links": [alerts_out_id],
             "x": 140,
             "y": 80,
-            "wires": [["m2_hal_test_alerts_capture"]],
+            "wires": [["household_alert_test_alerts_capture"]],
         },
         {
-            "id": "m2_hal_test_alerts_capture",
+            "id": "household_alert_test_alerts_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture alert notification",
@@ -204,17 +204,17 @@ def _build_alerts_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_hal_test_dash_in",
+            "id": "household_alert_test_dash_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test dashboard in",
             "links": [live_readings_out_id],
             "x": 140,
             "y": 140,
-            "wires": [["m2_hal_test_dash_capture"]],
+            "wires": [["household_alert_test_dash_capture"]],
         },
         {
-            "id": "m2_hal_test_dash_capture",
+            "id": "household_alert_test_dash_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture dashboard snapshot",
@@ -227,17 +227,17 @@ def _build_alerts_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_hal_test_storage_in",
+            "id": "household_alert_test_storage_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test storage in",
             "links": [storage_out_id],
             "x": 140,
             "y": 200,
-            "wires": [["m2_hal_test_storage_capture"]],
+            "wires": [["household_alert_test_storage_capture"]],
         },
         {
-            "id": "m2_hal_test_storage_capture",
+            "id": "household_alert_test_storage_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture storage batch",
@@ -250,7 +250,7 @@ def _build_alerts_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_hal_test_diag_capture",
+            "id": "household_alert_test_diag_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture alert diagnostic",
@@ -263,7 +263,7 @@ def _build_alerts_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_hal_test_get_in",
+            "id": "household_alert_test_get_in",
             "type": "http in",
             "z": tab_id,
             "name": "GET /__test/events",
@@ -273,10 +273,10 @@ def _build_alerts_test_harness(
             "skipBodyParsing": False,
             "x": 140,
             "y": 340,
-            "wires": [["m2_hal_test_get_fn"]],
+            "wires": [["household_alert_test_get_fn"]],
         },
         {
-            "id": "m2_hal_test_get_fn",
+            "id": "household_alert_test_get_fn",
             "type": "function",
             "z": tab_id,
             "name": "Return captured events",
@@ -286,10 +286,10 @@ def _build_alerts_test_harness(
             "libs": [],
             "x": 380,
             "y": 340,
-            "wires": [["m2_hal_test_http_res"]],
+            "wires": [["household_alert_test_http_res"]],
         },
         {
-            "id": "m2_hal_test_reset_in",
+            "id": "household_alert_test_reset_in",
             "type": "http in",
             "z": tab_id,
             "name": "POST /__test/reset",
@@ -299,10 +299,10 @@ def _build_alerts_test_harness(
             "skipBodyParsing": False,
             "x": 140,
             "y": 400,
-            "wires": [["m2_hal_test_reset_fn"]],
+            "wires": [["household_alert_test_reset_fn"]],
         },
         {
-            "id": "m2_hal_test_reset_fn",
+            "id": "household_alert_test_reset_fn",
             "type": "function",
             "z": tab_id,
             "name": "Reset test buckets and config",
@@ -312,10 +312,10 @@ def _build_alerts_test_harness(
             "libs": [],
             "x": 380,
             "y": 400,
-            "wires": [["m2_hal_test_http_res"]],
+            "wires": [["household_alert_test_http_res"]],
         },
         {
-            "id": "m2_hal_test_cfg_in",
+            "id": "household_alert_test_cfg_in",
             "type": "http in",
             "z": tab_id,
             "name": "POST /__test/config",
@@ -325,23 +325,23 @@ def _build_alerts_test_harness(
             "skipBodyParsing": False,
             "x": 140,
             "y": 460,
-            "wires": [["m2_hal_test_cfg_fn"]],
+            "wires": [["household_alert_test_cfg_fn"]],
         },
         {
-            "id": "m2_hal_test_cfg_fn",
+            "id": "household_alert_test_cfg_fn",
             "type": "function",
             "z": tab_id,
-            "name": "Set test m2Config",
+            "name": "Set test alertConfig",
             "func": set_config_code,
             "outputs": 1,
             "noerr": 0,
             "libs": [],
             "x": 380,
             "y": 460,
-            "wires": [["m2_hal_test_http_res"]],
+            "wires": [["household_alert_test_http_res"]],
         },
         {
-            "id": "m2_hal_test_inject_in",
+            "id": "household_alert_test_inject_in",
             "type": "http in",
             "z": tab_id,
             "name": "POST /__test/inject-snapshot",
@@ -351,10 +351,10 @@ def _build_alerts_test_harness(
             "skipBodyParsing": False,
             "x": 160,
             "y": 520,
-            "wires": [["m2_hal_test_inject_fn"]],
+            "wires": [["household_alert_test_inject_fn"]],
         },
         {
-            "id": "m2_hal_test_inject_fn",
+            "id": "household_alert_test_inject_fn",
             "type": "function",
             "z": tab_id,
             "name": "Emit internal snapshot",
@@ -364,10 +364,10 @@ def _build_alerts_test_harness(
             "libs": [],
             "x": 390,
             "y": 520,
-            "wires": [["m2_hal_test_http_res"], ["m2_hal_test_inject_out"]],
+            "wires": [["household_alert_test_http_res"], ["household_alert_test_inject_out"]],
         },
         {
-            "id": "m2_hal_test_inject_out",
+            "id": "household_alert_test_inject_out",
             "type": "link out",
             "z": tab_id,
             "name": "Test internal inject out",
@@ -378,7 +378,7 @@ def _build_alerts_test_harness(
             "wires": [],
         },
         {
-            "id": "m2_hal_test_http_res",
+            "id": "household_alert_test_http_res",
             "type": "http response",
             "z": tab_id,
             "name": "Test HTTP response",
@@ -411,7 +411,7 @@ class HouseholdAlertFlowTests(unittest.TestCase):
             if not path.is_file():
                 raise FileNotFoundError(f"Required file not found: {path}")
 
-        cls.temp_dir = Path(tempfile.mkdtemp(prefix="m2-household-alerts-test-"))
+        cls.temp_dir = Path(tempfile.mkdtemp(prefix="household-alerts-test-"))
         cls.port = _find_free_port()
         cls.log_path = cls.temp_dir / "nodered.log"
 
@@ -420,9 +420,9 @@ class HouseholdAlertFlowTests(unittest.TestCase):
         aggregation_nodes = json.loads(AGGREGATION_FLOW_PATH.read_text(encoding="utf-8"))
         alert_nodes = json.loads(ALERTS_FLOW_PATH.read_text(encoding="utf-8"))
 
-        storage_out = next((n for n in routing_nodes if n.get("id") == "m2_rt_storage_out"), None)
+        storage_out = next((n for n in routing_nodes if n.get("id") == "routing_storage_out"), None)
         live_readings_out = next(
-            (n for n in aggregation_nodes if n.get("id") == "m2_agg_live_readings_out"), None
+            (n for n in aggregation_nodes if n.get("id") == "aggregation_live_readings_out"), None
         )
         hal_input = next(
             (n for n in alert_nodes if n.get("type") == "link in" and n.get("name") == "Household alert input"),
@@ -433,17 +433,17 @@ class HouseholdAlertFlowTests(unittest.TestCase):
             None,
         )
         if not (storage_out and live_readings_out and hal_input and alerts_out):
-            raise AssertionError("Required Link nodes not found across M2 staging exports")
+            raise AssertionError("Required Link nodes not found across standalone flow exports")
 
         # Wire test-only receivers solely inside the temporary combined runtime flows.json
-        storage_out["links"] = list(storage_out.get("links") or []) + ["m2_hal_test_storage_in"]
-        live_readings_out["links"] = list(live_readings_out.get("links") or []) + ["m2_hal_test_dash_in"]
-        alerts_out["links"] = list(alerts_out.get("links") or []) + ["m2_hal_test_alerts_in"]
-        hal_input["links"] = list(hal_input.get("links") or []) + ["m2_hal_test_inject_out"]
+        storage_out["links"] = list(storage_out.get("links") or []) + ["household_alert_test_storage_in"]
+        live_readings_out["links"] = list(live_readings_out.get("links") or []) + ["household_alert_test_dash_in"]
+        alerts_out["links"] = list(alerts_out.get("links") or []) + ["household_alert_test_alerts_in"]
+        hal_input["links"] = list(hal_input.get("links") or []) + ["household_alert_test_inject_out"]
 
-        eval_node = next((n for n in alert_nodes if n.get("id") == "m2_hal_evaluate"), None)
+        eval_node = next((n for n in alert_nodes if n.get("id") == "household_alert_evaluate"), None)
         if eval_node and isinstance(eval_node.get("wires"), list) and len(eval_node["wires"]) >= 2:
-            eval_node["wires"][1] = list(eval_node["wires"][1]) + ["m2_hal_test_diag_capture"]
+            eval_node["wires"][1] = list(eval_node["wires"][1]) + ["household_alert_test_diag_capture"]
 
         combined_flows = (
             ingestion_nodes
@@ -532,7 +532,7 @@ class HouseholdAlertFlowTests(unittest.TestCase):
     def setUp(self) -> None:
         # Reset private node context via Node-RED's built-in Admin Context API (no production reset endpoint)
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5.0)
-        conn.request("DELETE", "/context/node/m2_hal_evaluate/householdAlertState")
+        conn.request("DELETE", "/context/node/household_alert_evaluate/householdAlertState")
         resp = conn.getresponse()
         resp.read()
         conn.close()

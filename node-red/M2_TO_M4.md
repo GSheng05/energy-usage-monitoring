@@ -4,7 +4,7 @@ Hi Doris, all seven M2 flows are ready for integration. Please review the [ten i
 
 ## Proposed connections
 
-Use the Link node names in the seven exports under `node-red/m2/`. M2 owns ingestion and alert processing. M4 owns SQLite and dashboard rendering.
+Use the Link node names in the seven exports under `node-red/flows/`. M2 owns ingestion and alert processing. M4 owns SQLite and dashboard rendering.
 
 | From | To | Expected behaviour |
 | --- | --- | --- |

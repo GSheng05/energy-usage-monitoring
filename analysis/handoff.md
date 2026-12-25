@@ -68,7 +68,7 @@ M3's Flask API is ready for M2 to use. The four-field contract from
 [M2's confirmations, section 7](../node-red/M2_CONFIRMATIONS.md#7-analysis-integration)
 is unchanged. Analysis calculations remain in Python.
 
-[M2's Analysis Polling flow](../node-red/m2/analysis_polling.json) was
+[M2's Analysis Polling flow](../node-red/flows/analysis_polling.json) was
 merged in [PR #14](https://github.com/GSheng05/energy-usage-monitoring/pull/14).
 It already implements the agreed schedule, timeout, validation and
 availability handling. As recorded in [M2's handoff to M4](../node-red/M2_TO_M4.md),
@@ -417,7 +417,7 @@ flowchart LR
 
 ### Confirmed or tested separately
 
-- [x] M2 completed all seven [staging flows](../node-red/m2/), including
+- [x] M2 completed all seven [staging flows](../node-red/flows/), including
   Flask polling and the separate availability output (M2-08).
 - [x] M4 confirmed all ten decisions on the reply branch linked in section 11.
 - [x] M3 tested M2's exported validation function with populated and empty

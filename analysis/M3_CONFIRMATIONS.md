@@ -65,7 +65,7 @@ The simulator keeps the same reading fields and intervals.
 
 ### M2 — Node-RED
 
-[PR #7](https://github.com/GSheng05/energy-usage-monitoring/pull/7) merged a standalone [intake flow](../node-red/m2/ingestion.json)
+[PR #7](https://github.com/GSheng05/energy-usage-monitoring/pull/7) merged a standalone [intake flow](../node-red/flows/ingestion.json)
 and [tests](../node-red/tests/test_ingestion.py). It validates whole batches and emits
 accepted data via `Validated readings out`. All seven M2 analysis integration items below
 are now confirmed; M2's polling flow and shared flow integration remain pending implementation.

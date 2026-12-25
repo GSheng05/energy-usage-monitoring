@@ -1,0 +1,119 @@
+[
+    {
+        "id": "tab_configuration",
+        "type": "tab",
+        "label": "Alert Configuration",
+        "disabled": false,
+        "info": "Centralised runtime alert threshold configuration management.\nInitialises approved default alert thresholds in global context ('alertConfig') on startup without overwriting valid runtime settings on partial redeployments, validates complete configuration updates atomically against an explicit three-field allowlist, and emits clean acknowledgement events via 'Configuration status out'."
+    },
+    {
+        "id": "config_startup_inject",
+        "type": "inject",
+        "z": "tab_configuration",
+        "name": "Startup configuration sync",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "str",
+        "x": 160,
+        "y": 100,
+        "wires": [
+            [
+                "config_init"
+            ]
+        ]
+    },
+    {
+        "id": "config_init",
+        "type": "function",
+        "z": "tab_configuration",
+        "name": "Initialise default configuration",
+        "func": "// Ensure global 'alertConfig' holds a valid configuration and publish the effective\n// settings on startup once Link In receivers across tabs are registered.\n// Preserves valid runtime settings during partial flow redeployments.\nconst CONFIG_KEY = \"alertConfig\";\nconst ALLOWED_KEYS = [\"powerThresholdW\", \"airconDurationMin\", \"lightsDurationMin\"];\nconst DEFAULT_CONFIG = Object.freeze({\n    powerThresholdW: 2000,\n    airconDurationMin: 240,\n    lightsDurationMin: 180\n});\n\nfunction isPlainObject(value) {\n    return value !== null && typeof value === \"object\" && !Array.isArray(value) && Object.prototype.toString.call(value) === \"[object Object]\";\n}\n\nfunction isPositiveFiniteNumber(value) {\n    return typeof value === \"number\" && Number.isFinite(value) && value > 0;\n}\n\nfunction isValidConfiguration(candidate) {\n    if (!isPlainObject(candidate)) {\n        return false;\n    }\n    const keys = Object.keys(candidate);\n    if (keys.length !== ALLOWED_KEYS.length) {\n        return false;\n    }\n    for (let i = 0; i < ALLOWED_KEYS.length; i++) {\n        const key = ALLOWED_KEYS[i];\n        if (!Object.prototype.hasOwnProperty.call(candidate, key) || !isPositiveFiniteNumber(candidate[key])) {\n            return false;\n        }\n    }\n    return true;\n}\n\nfunction cloneSettings(source) {\n    return {\n        powerThresholdW: source.powerThresholdW,\n        airconDurationMin: source.airconDurationMin,\n        lightsDurationMin: source.lightsDurationMin\n    };\n}\n\nconst existing = global.get(CONFIG_KEY);\nlet effective;\nif (isValidConfiguration(existing)) {\n    effective = cloneSettings(existing);\n} else {\n    effective = cloneSettings(DEFAULT_CONFIG);\n    global.set(CONFIG_KEY, cloneSettings(effective));\n}\n\nnode.status({\n    fill: \"blue\",\n    shape: \"dot\",\n    text: effective.powerThresholdW + \" W / \" + effective.airconDurationMin + \" m / \" + effective.lightsDurationMin + \" m\"\n});\n\n// Return a detached copy so downstream mutation cannot affect stored global settings.\nreturn {\n    payload: {\n        accepted: true,\n        settings: cloneSettings(effective),\n        error: null\n    }\n};",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "// Seed defaults immediately during node startup if no valid configuration exists yet,\n// so alert engines see valid 'alertConfig' even before the 0.1s startup inject fires.\nconst CONFIG_KEY = \"alertConfig\";\nconst ALLOWED_KEYS = [\"powerThresholdW\", \"airconDurationMin\", \"lightsDurationMin\"];\nconst DEFAULT_CONFIG = Object.freeze({\n    powerThresholdW: 2000,\n    airconDurationMin: 240,\n    lightsDurationMin: 180\n});\n\nfunction isValid(candidate) {\n    if (candidate === null || typeof candidate !== \"object\" || Array.isArray(candidate) || Object.prototype.toString.call(candidate) !== \"[object Object]\") {\n        return false;\n    }\n    const keys = Object.keys(candidate);\n    if (keys.length !== ALLOWED_KEYS.length) {\n        return false;\n    }\n    for (let i = 0; i < ALLOWED_KEYS.length; i++) {\n        const key = ALLOWED_KEYS[i];\n        const val = candidate[key];\n        if (!Object.prototype.hasOwnProperty.call(candidate, key) || typeof val !== \"number\" || !Number.isFinite(val) || val <= 0) {\n            return false;\n        }\n    }\n    return true;\n}\n\nconst existing = global.get(CONFIG_KEY);\nconst effective = isValid(existing)\n    ? { powerThresholdW: existing.powerThresholdW, airconDurationMin: existing.airconDurationMin, lightsDurationMin: existing.lightsDurationMin }\n    : { powerThresholdW: DEFAULT_CONFIG.powerThresholdW, airconDurationMin: DEFAULT_CONFIG.airconDurationMin, lightsDurationMin: DEFAULT_CONFIG.lightsDurationMin };\n\nif (!isValid(existing)) {\n    global.set(CONFIG_KEY, effective);\n}\n\nnode.status({\n    fill: \"blue\",\n    shape: \"ring\",\n    text: effective.powerThresholdW + \" W / \" + effective.airconDurationMin + \" m / \" + effective.lightsDurationMin + \" m\"\n});",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 100,
+        "wires": [
+            [
+                "config_status_out"
+            ]
+        ]
+    },
+    {
+        "id": "config_in",
+        "type": "link in",
+        "z": "tab_configuration",
+        "name": "Configuration in",
+        "links": [],
+        "x": 150,
+        "y": 200,
+        "wires": [
+            [
+                "config_validate"
+            ]
+        ]
+    },
+    {
+        "id": "config_validate",
+        "type": "function",
+        "z": "tab_configuration",
+        "name": "Validate configuration update",
+        "func": "// Stateless atomic validator for alert threshold configuration updates.\n// Enforces an explicit allowlist of the three approved threshold settings.\n// recoveryRatio is fixed at 0.90 inside the household power alert engine and is explicitly rejected here.\nconst ALLOWED_KEYS = [\"powerThresholdW\", \"airconDurationMin\", \"lightsDurationMin\"];\n\nfunction isPlainObject(value) {\n    return value !== null && typeof value === \"object\" && !Array.isArray(value) && Object.prototype.toString.call(value) === \"[object Object]\";\n}\n\nfunction isPositiveFiniteNumber(value) {\n    return typeof value === \"number\" && Number.isFinite(value) && value > 0;\n}\n\nfunction validatePayload(payload) {\n    if (!isPlainObject(payload)) {\n        return {\n            valid: false,\n            error: \"Configuration payload must be a plain object containing powerThresholdW, airconDurationMin, and lightsDurationMin.\"\n        };\n    }\n\n    const keys = Object.keys(payload);\n    if (keys.length === 0) {\n        return {\n            valid: false,\n            error: \"Configuration object must not be empty; required fields: powerThresholdW, airconDurationMin, lightsDurationMin.\"\n        };\n    }\n\n    const unsupported = keys.filter(k => ALLOWED_KEYS.indexOf(k) === -1);\n    if (unsupported.length > 0) {\n        if (unsupported.indexOf(\"recoveryRatio\") !== -1) {\n            return {\n                valid: false,\n                error: \"Unsupported configuration property: recoveryRatio (recoveryRatio is fixed at 0.90 and cannot be configured).\"\n            };\n        }\n        return {\n            valid: false,\n            error: \"Unsupported configuration property: \" + unsupported.join(\", \") + \".\"\n        };\n    }\n\n    const cleanSettings = {};\n    for (let i = 0; i < ALLOWED_KEYS.length; i++) {\n        const key = ALLOWED_KEYS[i];\n        if (!Object.prototype.hasOwnProperty.call(payload, key) || payload[key] === undefined) {\n            return {\n                valid: false,\n                error: key + \" is required.\"\n            };\n        }\n        const val = payload[key];\n        if (!isPositiveFiniteNumber(val)) {\n            return {\n                valid: false,\n                error: key + \" must be a finite positive number.\"\n            };\n        }\n        cleanSettings[key] = val;\n    }\n\n    return {\n        valid: true,\n        settings: cleanSettings\n    };\n}\n\ntry {\n    const result = validatePayload(msg.payload);\n    return { payload: result };\n} catch (_err) {\n    return {\n        payload: {\n            valid: false,\n            error: \"Unexpected error validating configuration payload.\"\n        }\n    };\n}",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 200,
+        "wires": [
+            [
+                "config_apply"
+            ]
+        ]
+    },
+    {
+        "id": "config_apply",
+        "type": "function",
+        "z": "tab_configuration",
+        "name": "Apply configuration and acknowledge",
+        "func": "// Atomically updates global 'alertConfig' on valid input, preserves previous effective\n// settings on invalid input, and emits a detached acknowledgement object.\nconst CONFIG_KEY = \"alertConfig\";\nconst ALLOWED_KEYS = [\"powerThresholdW\", \"airconDurationMin\", \"lightsDurationMin\"];\nconst DEFAULT_CONFIG = Object.freeze({\n    powerThresholdW: 2000,\n    airconDurationMin: 240,\n    lightsDurationMin: 180\n});\n\nfunction isPlainObject(value) {\n    return value !== null && typeof value === \"object\" && !Array.isArray(value) && Object.prototype.toString.call(value) === \"[object Object]\";\n}\n\nfunction isPositiveFiniteNumber(value) {\n    return typeof value === \"number\" && Number.isFinite(value) && value > 0;\n}\n\nfunction isValidConfiguration(candidate) {\n    if (!isPlainObject(candidate)) {\n        return false;\n    }\n    const keys = Object.keys(candidate);\n    if (keys.length !== ALLOWED_KEYS.length) {\n        return false;\n    }\n    for (let i = 0; i < ALLOWED_KEYS.length; i++) {\n        const key = ALLOWED_KEYS[i];\n        if (!Object.prototype.hasOwnProperty.call(candidate, key) || !isPositiveFiniteNumber(candidate[key])) {\n            return false;\n        }\n    }\n    return true;\n}\n\nfunction cloneSettings(source) {\n    return {\n        powerThresholdW: source.powerThresholdW,\n        airconDurationMin: source.airconDurationMin,\n        lightsDurationMin: source.lightsDurationMin\n    };\n}\n\nfunction readEffectiveConfig() {\n    const existing = global.get(CONFIG_KEY);\n    if (isValidConfiguration(existing)) {\n        return cloneSettings(existing);\n    }\n    const fallback = cloneSettings(DEFAULT_CONFIG);\n    global.set(CONFIG_KEY, cloneSettings(fallback));\n    return fallback;\n}\n\nconst result = msg.payload;\nif (isPlainObject(result) && result.valid === true && isValidConfiguration(result.settings)) {\n    const storedCopy = cloneSettings(result.settings);\n    global.set(CONFIG_KEY, storedCopy);\n\n    node.status({\n        fill: \"green\",\n        shape: \"dot\",\n        text: storedCopy.powerThresholdW + \" W / \" + storedCopy.airconDurationMin + \" m / \" + storedCopy.lightsDurationMin + \" m\"\n    });\n\n    return {\n        payload: {\n            accepted: true,\n            settings: cloneSettings(storedCopy),\n            error: null\n        }\n    };\n}\n\nconst preserved = readEffectiveConfig();\nconst errorMessage = (isPlainObject(result) && typeof result.error === \"string\" && result.error.length > 0)\n    ? result.error\n    : \"Invalid configuration payload.\";\n\nnode.status({\n    fill: \"red\",\n    shape: \"ring\",\n    text: \"Rejected (\" + preserved.powerThresholdW + \" W kept)\"\n});\n\nreturn {\n    payload: {\n        accepted: false,\n        settings: cloneSettings(preserved),\n        error: errorMessage\n    }\n};",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 650,
+        "y": 200,
+        "wires": [
+            [
+                "config_status_out"
+            ]
+        ]
+    },
+    {
+        "id": "config_status_out",
+        "type": "link out",
+        "z": "tab_configuration",
+        "name": "Configuration status out",
+        "mode": "link",
+        "links": [],
+        "x": 910,
+        "y": 150,
+        "wires": []
+    }
+]
