@@ -63,7 +63,9 @@
         "z": "m2tab_aggregation",
         "name": "Alert processing out",
         "mode": "link",
-        "links": [],
+        "links": [
+            "m2_hal_input"
+        ],
         "x": 740,
         "y": 180,
         "wires": []
