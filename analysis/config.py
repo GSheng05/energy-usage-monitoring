@@ -2,6 +2,7 @@
 
 from datetime import timedelta, timezone
 from decimal import Decimal
+from pathlib import Path
 from typing import Final
 
 # Confirmed simulator interface.
@@ -13,6 +14,11 @@ APPLIANCES: Final[tuple[str, ...]] = (
     "fridge", "aircon", "lights", "washing_machine", "kettle"
 )
 APPLIANCE_COUNT: Final[int] = len(APPLIANCES)
+
+# M4's shared database; independent of the current working directory.
+DATABASE_PATH: Final[Path] = (
+    Path(__file__).resolve().parents[1] / "node-red" / "readings.db"
+)
 
 # Proposed demonstration settings. Keep these separate from the simulator.
 TARIFF_RATE: Final[Decimal] = Decimal("0.50")  # Illustrative RM/kWh

@@ -7,23 +7,16 @@ from decimal import Decimal
 from analysis.config import APPLIANCE_COUNT, MALAYSIA_TIME
 from analysis.energy import validate_readings
 from analysis.forecast import calculate_forecast
-from analysis.tests.fixtures import RawReading, make_batch, make_day_readings
+from analysis.tests.fixtures import (
+    RawReading,
+    make_batch,
+    make_day_readings,
+    make_history,
+)
 
 _TODAY = date(2026, 12, 23)
 _DAY = timedelta(days=1)
 _MIDNIGHT = datetime.combine(_TODAY, time.min, tzinfo=MALAYSIA_TIME)
-
-
-def _history(
-    days: int, daily_energy_kwh: int | float = 8, end_date: date = _TODAY
-) -> list[RawReading]:
-    return [
-        reading
-        for offset in range(days, 0, -1)
-        for reading in make_day_readings(
-            end_date - offset * _DAY, daily_energy_kwh=daily_energy_kwh
-        )
-    ]
 
 
 def _today() -> list[RawReading]:
@@ -33,7 +26,7 @@ def _today() -> list[RawReading]:
 class ForecastTests(unittest.TestCase):
     def test_default_preload_and_midnight_rollover(self) -> None:
         start = datetime(2026, 12, 23, 17, 30, tzinfo=MALAYSIA_TIME)
-        history = _history(30)
+        history = make_history(_TODAY, 30)
         transition = make_day_readings(
             _TODAY, transition_minutes=17 * 60 + 30, daily_energy_kwh=10
         )
@@ -58,18 +51,18 @@ class ForecastTests(unittest.TestCase):
         self.assertIsNone(calculate_forecast(validate_readings(_today())))
 
     def test_six_complete_days_are_insufficient(self) -> None:
-        readings = validate_readings(_history(6) + _today())
+        readings = validate_readings(make_history(_TODAY, 6) + _today())
         self.assertIsNone(calculate_forecast(readings))
 
     def test_seven_complete_days_produce_expected_cost(self) -> None:
-        readings = validate_readings(_history(7) + _today())
+        readings = validate_readings(make_history(_TODAY, 7) + _today())
         self.assertEqual(calculate_forecast(readings), Decimal("120.00"))
         self.assertEqual(
             calculate_forecast(reversed(readings)), Decimal("120.00")
         )
 
     def test_forecast_uses_the_configurable_tariff(self) -> None:
-        readings = validate_readings(_history(7) + _today())
+        readings = validate_readings(make_history(_TODAY, 7) + _today())
         self.assertEqual(
             calculate_forecast(readings, Decimal("0.65")), Decimal("156.00")
         )
@@ -86,38 +79,44 @@ class ForecastTests(unittest.TestCase):
             _TODAY - 31 * _DAY, daily_energy_kwh=1000
         )
         current_day = make_day_readings(_TODAY, daily_energy_kwh=1000)
-        readings = validate_readings(extra + _history(30) + current_day)
+        readings = validate_readings(
+            extra + make_history(_TODAY, 30) + current_day
+        )
         self.assertEqual(calculate_forecast(readings), Decimal("120.00"))
 
     def test_missing_days_do_not_extend_window(self) -> None:
         extra = make_day_readings(_TODAY - 31 * _DAY)
-        readings = validate_readings(extra + _history(6) + _today())
+        readings = validate_readings(
+            extra + make_history(_TODAY, 6) + _today()
+        )
         self.assertIsNone(calculate_forecast(readings))
 
     def test_complete_current_day_is_not_used(self) -> None:
         readings = validate_readings(
-            _history(6) + make_day_readings(_TODAY)
+            make_history(_TODAY, 6) + make_day_readings(_TODAY)
         )
         self.assertIsNone(calculate_forecast(readings))
 
     def test_complete_zero_energy_days_are_included(self) -> None:
         zero_day = make_day_readings(_TODAY - 7 * _DAY, daily_energy_kwh=0)
-        readings = validate_readings(zero_day + _history(6) + _today())
+        readings = validate_readings(
+            zero_day + make_history(_TODAY, 6) + _today()
+        )
         self.assertEqual(calculate_forecast(readings), Decimal("102.86"))
 
     def test_all_zero_history_produces_valid_zero_cost(self) -> None:
-        readings = validate_readings(_history(7, 0) + _today())
+        readings = validate_readings(make_history(_TODAY, 7, 0) + _today())
         self.assertEqual(calculate_forecast(readings), Decimal("0.00"))
 
     def test_rounds_only_the_projected_cost(self) -> None:
-        readings = validate_readings(_history(7, 0.001) + _today())
+        readings = validate_readings(make_history(_TODAY, 7, 0.001) + _today())
         self.assertEqual(calculate_forecast(readings), Decimal("0.02"))
 
 
 class ForecastCoverageTests(unittest.TestCase):
     def setUp(self) -> None:
         self.day = _TODAY - 7 * _DAY
-        self.other_days = _history(6) + _today()
+        self.other_days = make_history(_TODAY, 6) + _today()
 
     def _forecast_for_day(self, rows: list[RawReading]) -> Decimal | None:
         return calculate_forecast(validate_readings(rows + self.other_days))
@@ -150,7 +149,9 @@ class ForecastCoverageTests(unittest.TestCase):
 
     def test_incomplete_day_energy_does_not_distort_average(self) -> None:
         rows = make_day_readings(self.day - _DAY, daily_energy_kwh=1000)
-        readings = validate_readings(rows[:-1] + _history(7) + _today())
+        readings = validate_readings(
+            rows[:-1] + make_history(_TODAY, 7) + _today()
+        )
         self.assertEqual(calculate_forecast(readings), Decimal("120.00"))
 
     def test_live_day_supports_aligned_and_offset_timestamps(self) -> None:
@@ -185,14 +186,14 @@ class ForecastCoverageTests(unittest.TestCase):
     def test_early_transition_with_previous_historical_day(self) -> None:
         transition = _TODAY - _DAY
         rows = make_day_readings(transition, transition_minutes=5)
-        previous = _history(6, end_date=transition)
+        previous = make_history(transition, 6)
         readings = validate_readings(previous + rows + _today())
         self.assertEqual(calculate_forecast(readings), Decimal("120.00"))
 
     def test_ambiguous_early_live_gap_is_excluded(self) -> None:
         transition = _TODAY - _DAY
         rows = make_day_readings(transition, interval_minutes=2)
-        previous = _history(6, end_date=transition)
+        previous = make_history(transition, 6)
         readings = validate_readings(
             previous + rows[:5] + rows[10:] + _today()
         )
@@ -201,7 +202,7 @@ class ForecastCoverageTests(unittest.TestCase):
     def test_known_start_distinguishes_a_missing_batch(self) -> None:
         transition = _TODAY - _DAY
         rows = make_day_readings(transition, transition_minutes=4)
-        history = _history(6, end_date=transition)
+        history = make_history(transition, 6)
         readings = validate_readings(history + rows + _today())
         start = datetime(2026, 12, 22, 0, 4, tzinfo=MALAYSIA_TIME)
         self.assertIsNone(calculate_forecast(readings))
@@ -217,7 +218,7 @@ class ForecastCoverageTests(unittest.TestCase):
 
     def test_known_start_preserves_live_offset_on_following_day(self) -> None:
         start = datetime(2026, 12, 21, 17, 31, tzinfo=MALAYSIA_TIME)
-        history = _history(5, end_date=start.date())
+        history = make_history(start.date(), 5)
         transition = make_day_readings(
             start.date(), transition_minutes=17 * 60 + 31
         )
@@ -236,7 +237,7 @@ class ForecastCoverageTests(unittest.TestCase):
     def test_late_transition_requires_next_day_live_evidence(self) -> None:
         transition = _TODAY - _DAY
         rows = make_day_readings(transition, transition_minutes=23 * 60 + 59)
-        previous = _history(6, end_date=transition)
+        previous = make_history(transition, 6)
         live_start = make_batch(_MIDNIGHT + timedelta(minutes=1))
         verified = validate_readings(previous + rows + live_start)
         ambiguous = validate_readings(previous + rows + _today())

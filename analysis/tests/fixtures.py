@@ -117,3 +117,21 @@ def make_day_readings(
         energy = daily_energy_kwh if index == 0 else 0
         readings.extend(make_batch(moment, energy))
     return readings
+
+
+def make_history(
+    end_date: date,
+    days: int,
+    daily_energy_kwh: int | float = 8,
+    *,
+    weekend_kwh: int | float | None = None,
+) -> list[RawReading]:
+    """Build full days preceding end_date, optionally varying weekend use."""
+    readings: list[RawReading] = []
+    for offset in range(days, 0, -1):
+        day = end_date - timedelta(days=offset)
+        energy = daily_energy_kwh
+        if weekend_kwh is not None and day.weekday() >= 5:
+            energy = weekend_kwh
+        readings.extend(make_day_readings(day, daily_energy_kwh=energy))
+    return readings
