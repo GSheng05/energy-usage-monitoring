@@ -364,6 +364,38 @@ database lock returned HTTP 503 in 3.203 seconds, and the next successful
 GET took 0.545 seconds after releasing the lock. These are measured demo
 results, not guaranteed timings for every data volume or machine.
 
+## Session 5 - Standalone Node-RED integration (Phase 10A)
+
+The [Flask polling integration test](../node-red/tests/test_flask_integration.py)
+uses M2's exported analysis polling tab and existing runtime test harness.
+It starts a real Flask HTTP service on port 5000 with a temporary SQLite
+database made from M4's schema, and a temporary Node-RED runtime on a free
+local port. The test adds receivers and Debug nodes to the isolated flow
+copy; it does not edit the shared flow, staging export or live database.
+
+Complete the one-time Python setup, install the project's Node-RED
+dependencies (Node.js 22.9+), and stop any existing Flask service on port
+5000 with Ctrl+C in its terminal. From the repository root:
+
+```powershell
+npm --prefix node-red install
+.\.venv\Scripts\python.exe -B -m unittest discover -s node-red/tests -p test_flask_integration.py -v
+```
+
+The test takes about two minutes because it keeps the actual 10-second
+polling interval and five-second timeout. It starts and stops its own
+services; do not run `python -m analysis.app` at the same time.
+It compares the four analysis fields against both the direct calculation
+and real HTTP GET, checks the independent availability and diagnostic
+outputs, and prints the measured intervals, response times and timeout.
+It covers empty and incomplete data, numeric zero forecast, missing
+database, HTTP 500, malformed JSON, overlapping triggers, connection failure
+and recovery. The unexpected error, malformed response and slow response
+are injected only in the test's Flask instance.
+
+Keep the normal Python-only regression suite independent of Node-RED.
+Phase 10B still requires M2 and M4 to wire the shared dashboard.
+
 ## Run tests
 
 Run the full analysis suite and simulator regression suite from the
@@ -374,5 +406,6 @@ repository root after completing the Python setup.
 .\.venv\Scripts\python.exe -B -m unittest discover -s simulator/tests -t simulator
 ```
 
-The Flask service is implemented. Shared Node-RED integration remains pending. See
+The Flask service and standalone polling integration are locally verified.
+Shared Node-RED dashboard integration remains pending. See
 [M3_IMPLEMENTATION_PLAN.md](M3_IMPLEMENTATION_PLAN.md).
