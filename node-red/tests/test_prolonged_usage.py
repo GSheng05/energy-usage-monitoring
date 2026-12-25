@@ -1,4 +1,4 @@
-"""Automated integration tests for M2 prolonged appliance usage detection.
+"""Automated integration tests for prolonged appliance usage detection.
 
 Runs all five real Node-RED staging flows (``ingestion.json``, ``routing.json``,
 ``aggregation.json``, ``household_alerts.json``, and ``prolonged_usage.json``)
@@ -26,11 +26,11 @@ from typing import Any
 
 
 NODE_RED_DIR = Path(__file__).resolve().parents[1]
-INGESTION_FLOW_PATH = NODE_RED_DIR / "m2" / "ingestion.json"
-ROUTING_FLOW_PATH = NODE_RED_DIR / "m2" / "routing.json"
-AGGREGATION_FLOW_PATH = NODE_RED_DIR / "m2" / "aggregation.json"
-HOUSEHOLD_ALERTS_FLOW_PATH = NODE_RED_DIR / "m2" / "household_alerts.json"
-PROLONGED_FLOW_PATH = NODE_RED_DIR / "m2" / "prolonged_usage.json"
+INGESTION_FLOW_PATH = NODE_RED_DIR / "flows" / "ingestion.json"
+ROUTING_FLOW_PATH = NODE_RED_DIR / "flows" / "routing.json"
+AGGREGATION_FLOW_PATH = NODE_RED_DIR / "flows" / "aggregation.json"
+HOUSEHOLD_ALERTS_FLOW_PATH = NODE_RED_DIR / "flows" / "household_alerts.json"
+PROLONGED_FLOW_PATH = NODE_RED_DIR / "flows" / "prolonged_usage.json"
 NODE_RED_ENTRY = NODE_RED_DIR / "node_modules" / "node-red" / "red.js"
 
 
@@ -75,7 +75,7 @@ def _build_prolonged_test_harness(
     dur_input_id: str,
 ) -> list[dict[str, Any]]:
     """Build test-only receivers, config setter, and internal injector in temp runtime."""
-    tab_id = "m2_dur_test_harness_tab"
+    tab_id = "duration_test_harness_tab"
 
     def _alert_capture(bucket_key: str) -> str:
         return "\n".join([
@@ -136,7 +136,7 @@ def _build_prolonged_test_harness(
         "flow.set('dashboardEvents', []);",
         "flow.set('storageEvents', []);",
         "flow.set('diagEvents', []);",
-        "global.set('m2Config', undefined);",
+        "global.set('alertConfig', undefined);",
         "msg.statusCode = 200;",
         "msg.headers = { 'content-type': 'application/json; charset=utf-8' };",
         "msg.payload = { reset: true };",
@@ -145,8 +145,8 @@ def _build_prolonged_test_harness(
 
     set_config_code = "\n".join([
         "const spec = msg.payload || {};",
-        "if (spec.clear) { global.set('m2Config', undefined); }",
-        "else { global.set('m2Config', spec.config); }",
+        "if (spec.clear) { global.set('alertConfig', undefined); }",
+        "else { global.set('alertConfig', spec.config); }",
         "msg.statusCode = 200;",
         "msg.headers = { 'content-type': 'application/json; charset=utf-8' };",
         "msg.payload = { ok: true };",
@@ -176,17 +176,17 @@ def _build_prolonged_test_harness(
             "info": "Temporary test-only receivers, config setter and internal injector.",
         },
         {
-            "id": "m2_dur_test_prolonged_in",
+            "id": "duration_test_prolonged_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test prolonged alerts in",
             "links": [prolonged_alerts_out_id],
             "x": 150,
             "y": 80,
-            "wires": [["m2_dur_test_prolonged_capture"]],
+            "wires": [["duration_test_prolonged_capture"]],
         },
         {
-            "id": "m2_dur_test_prolonged_capture",
+            "id": "duration_test_prolonged_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture prolonged alert",
@@ -199,17 +199,17 @@ def _build_prolonged_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_dur_test_household_in",
+            "id": "duration_test_household_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test household alerts in",
             "links": [household_alerts_out_id],
             "x": 150,
             "y": 140,
-            "wires": [["m2_dur_test_household_capture"]],
+            "wires": [["duration_test_household_capture"]],
         },
         {
-            "id": "m2_dur_test_household_capture",
+            "id": "duration_test_household_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture household alert",
@@ -222,17 +222,17 @@ def _build_prolonged_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_dur_test_dash_in",
+            "id": "duration_test_dash_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test dashboard in",
             "links": [live_readings_out_id],
             "x": 150,
             "y": 200,
-            "wires": [["m2_dur_test_dash_capture"]],
+            "wires": [["duration_test_dash_capture"]],
         },
         {
-            "id": "m2_dur_test_dash_capture",
+            "id": "duration_test_dash_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture dashboard snapshot",
@@ -245,17 +245,17 @@ def _build_prolonged_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_dur_test_storage_in",
+            "id": "duration_test_storage_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test storage in",
             "links": [storage_out_id],
             "x": 150,
             "y": 260,
-            "wires": [["m2_dur_test_storage_capture"]],
+            "wires": [["duration_test_storage_capture"]],
         },
         {
-            "id": "m2_dur_test_storage_capture",
+            "id": "duration_test_storage_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture storage batch",
@@ -268,7 +268,7 @@ def _build_prolonged_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_dur_test_diag_capture",
+            "id": "duration_test_diag_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture prolonged diagnostic",
@@ -281,7 +281,7 @@ def _build_prolonged_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_dur_test_get_in",
+            "id": "duration_test_get_in",
             "type": "http in",
             "z": tab_id,
             "name": "GET /__test/events",
@@ -291,10 +291,10 @@ def _build_prolonged_test_harness(
             "skipBodyParsing": False,
             "x": 150,
             "y": 400,
-            "wires": [["m2_dur_test_get_fn"]],
+            "wires": [["duration_test_get_fn"]],
         },
         {
-            "id": "m2_dur_test_get_fn",
+            "id": "duration_test_get_fn",
             "type": "function",
             "z": tab_id,
             "name": "Return captured events",
@@ -304,10 +304,10 @@ def _build_prolonged_test_harness(
             "libs": [],
             "x": 400,
             "y": 400,
-            "wires": [["m2_dur_test_http_res"]],
+            "wires": [["duration_test_http_res"]],
         },
         {
-            "id": "m2_dur_test_reset_in",
+            "id": "duration_test_reset_in",
             "type": "http in",
             "z": tab_id,
             "name": "POST /__test/reset",
@@ -317,10 +317,10 @@ def _build_prolonged_test_harness(
             "skipBodyParsing": False,
             "x": 150,
             "y": 460,
-            "wires": [["m2_dur_test_reset_fn"]],
+            "wires": [["duration_test_reset_fn"]],
         },
         {
-            "id": "m2_dur_test_reset_fn",
+            "id": "duration_test_reset_fn",
             "type": "function",
             "z": tab_id,
             "name": "Reset test buckets and config",
@@ -330,10 +330,10 @@ def _build_prolonged_test_harness(
             "libs": [],
             "x": 400,
             "y": 460,
-            "wires": [["m2_dur_test_http_res"]],
+            "wires": [["duration_test_http_res"]],
         },
         {
-            "id": "m2_dur_test_cfg_in",
+            "id": "duration_test_cfg_in",
             "type": "http in",
             "z": tab_id,
             "name": "POST /__test/config",
@@ -343,23 +343,23 @@ def _build_prolonged_test_harness(
             "skipBodyParsing": False,
             "x": 150,
             "y": 520,
-            "wires": [["m2_dur_test_cfg_fn"]],
+            "wires": [["duration_test_cfg_fn"]],
         },
         {
-            "id": "m2_dur_test_cfg_fn",
+            "id": "duration_test_cfg_fn",
             "type": "function",
             "z": tab_id,
-            "name": "Set test m2Config",
+            "name": "Set test alertConfig",
             "func": set_config_code,
             "outputs": 1,
             "noerr": 0,
             "libs": [],
             "x": 400,
             "y": 520,
-            "wires": [["m2_dur_test_http_res"]],
+            "wires": [["duration_test_http_res"]],
         },
         {
-            "id": "m2_dur_test_inject_in",
+            "id": "duration_test_inject_in",
             "type": "http in",
             "z": tab_id,
             "name": "POST /__test/inject-snapshot",
@@ -369,10 +369,10 @@ def _build_prolonged_test_harness(
             "skipBodyParsing": False,
             "x": 160,
             "y": 580,
-            "wires": [["m2_dur_test_inject_fn"]],
+            "wires": [["duration_test_inject_fn"]],
         },
         {
-            "id": "m2_dur_test_inject_fn",
+            "id": "duration_test_inject_fn",
             "type": "function",
             "z": tab_id,
             "name": "Emit internal snapshot",
@@ -382,10 +382,10 @@ def _build_prolonged_test_harness(
             "libs": [],
             "x": 400,
             "y": 580,
-            "wires": [["m2_dur_test_http_res"], ["m2_dur_test_inject_out"]],
+            "wires": [["duration_test_http_res"], ["duration_test_inject_out"]],
         },
         {
-            "id": "m2_dur_test_inject_out",
+            "id": "duration_test_inject_out",
             "type": "link out",
             "z": tab_id,
             "name": "Test internal inject out",
@@ -396,7 +396,7 @@ def _build_prolonged_test_harness(
             "wires": [],
         },
         {
-            "id": "m2_dur_test_http_res",
+            "id": "duration_test_http_res",
             "type": "http response",
             "z": tab_id,
             "name": "Test HTTP response",
@@ -410,7 +410,7 @@ def _build_prolonged_test_harness(
 
 
 class ProlongedUsageFlowTests(unittest.TestCase):
-    """End-to-end tests running all five M2 staging flows in real Node-RED."""
+    """End-to-end tests running all five standalone Node-RED flows together."""
 
     temp_dir: Path
     port: int
@@ -430,7 +430,7 @@ class ProlongedUsageFlowTests(unittest.TestCase):
             if not path.is_file():
                 raise FileNotFoundError(f"Required file not found: {path}")
 
-        cls.temp_dir = Path(tempfile.mkdtemp(prefix="m2-prolonged-usage-test-"))
+        cls.temp_dir = Path(tempfile.mkdtemp(prefix="prolonged-usage-test-"))
         cls.port = _find_free_port()
         cls.log_path = cls.temp_dir / "nodered.log"
 
@@ -440,11 +440,11 @@ class ProlongedUsageFlowTests(unittest.TestCase):
         household_nodes = json.loads(HOUSEHOLD_ALERTS_FLOW_PATH.read_text(encoding="utf-8"))
         prolonged_nodes = json.loads(PROLONGED_FLOW_PATH.read_text(encoding="utf-8"))
 
-        storage_out = next((n for n in routing_nodes if n.get("id") == "m2_rt_storage_out"), None)
+        storage_out = next((n for n in routing_nodes if n.get("id") == "routing_storage_out"), None)
         live_readings_out = next(
-            (n for n in aggregation_nodes if n.get("id") == "m2_agg_live_readings_out"), None
+            (n for n in aggregation_nodes if n.get("id") == "aggregation_live_readings_out"), None
         )
-        household_out = next((n for n in household_nodes if n.get("id") == "m2_hal_alerts_out"), None)
+        household_out = next((n for n in household_nodes if n.get("id") == "household_alert_alerts_out"), None)
         dur_input = next(
             (n for n in prolonged_nodes if n.get("type") == "link in" and n.get("name") == "Prolonged usage input"),
             None,
@@ -454,17 +454,17 @@ class ProlongedUsageFlowTests(unittest.TestCase):
             None,
         )
         if not (storage_out and live_readings_out and household_out and dur_input and prolonged_out):
-            raise AssertionError("Required Link nodes not found across M2 staging exports")
+            raise AssertionError("Required Link nodes not found across standalone flow exports")
 
-        storage_out["links"] = list(storage_out.get("links") or []) + ["m2_dur_test_storage_in"]
-        live_readings_out["links"] = list(live_readings_out.get("links") or []) + ["m2_dur_test_dash_in"]
-        household_out["links"] = list(household_out.get("links") or []) + ["m2_dur_test_household_in"]
-        prolonged_out["links"] = list(prolonged_out.get("links") or []) + ["m2_dur_test_prolonged_in"]
-        dur_input["links"] = list(dur_input.get("links") or []) + ["m2_dur_test_inject_out"]
+        storage_out["links"] = list(storage_out.get("links") or []) + ["duration_test_storage_in"]
+        live_readings_out["links"] = list(live_readings_out.get("links") or []) + ["duration_test_dash_in"]
+        household_out["links"] = list(household_out.get("links") or []) + ["duration_test_household_in"]
+        prolonged_out["links"] = list(prolonged_out.get("links") or []) + ["duration_test_prolonged_in"]
+        dur_input["links"] = list(dur_input.get("links") or []) + ["duration_test_inject_out"]
 
-        eval_node = next((n for n in prolonged_nodes if n.get("id") == "m2_dur_evaluate"), None)
+        eval_node = next((n for n in prolonged_nodes if n.get("id") == "duration_evaluate"), None)
         if eval_node and isinstance(eval_node.get("wires"), list) and len(eval_node["wires"]) >= 2:
-            eval_node["wires"][1] = list(eval_node["wires"][1]) + ["m2_dur_test_diag_capture"]
+            eval_node["wires"][1] = list(eval_node["wires"][1]) + ["duration_test_diag_capture"]
 
         combined_flows = (
             ingestion_nodes
@@ -561,8 +561,8 @@ class ProlongedUsageFlowTests(unittest.TestCase):
         self.assertIn(resp.status, (204, 404))
 
     def setUp(self) -> None:
-        self._delete_node_context("m2_dur_evaluate", "prolongedUsageState")
-        self._delete_node_context("m2_hal_evaluate", "householdAlertState")
+        self._delete_node_context("duration_evaluate", "prolongedUsageState")
+        self._delete_node_context("household_alert_evaluate", "householdAlertState")
         status, _ = self._request_json("POST", "/__test/reset", {})
         self.assertEqual(status, 200)
 

@@ -178,7 +178,7 @@ simulator code, database schema or API contract changed.
 
 - [x] M2 delivered seven staging flows through PRs #7, #13 and
   [#14](https://github.com/GSheng05/energy-usage-monitoring/pull/14),
-  including [analysis polling](../node-red/m2/analysis_polling.json).
+  including [analysis polling](../node-red/flows/analysis_polling.json).
 - [x] M3 verified that M2's response validator accepts populated and empty
   Flask results and reports a missing database as unavailable.
 - [ ] **M2 and M3** run the polling tab in an isolated Node-RED runtime

@@ -1,4 +1,4 @@
-"""Automated integration tests for M2 dashboard configuration management (M2-07).
+"""Automated integration tests for runtime alert threshold configuration management.
 
 Runs all six real Node-RED staging flows (``ingestion.json``, ``routing.json``,
 ``aggregation.json``, ``household_alerts.json``, ``prolonged_usage.json``, and
@@ -27,12 +27,12 @@ from typing import Any
 
 
 NODE_RED_DIR = Path(__file__).resolve().parents[1]
-INGESTION_FLOW_PATH = NODE_RED_DIR / "m2" / "ingestion.json"
-ROUTING_FLOW_PATH = NODE_RED_DIR / "m2" / "routing.json"
-AGGREGATION_FLOW_PATH = NODE_RED_DIR / "m2" / "aggregation.json"
-HOUSEHOLD_ALERTS_FLOW_PATH = NODE_RED_DIR / "m2" / "household_alerts.json"
-PROLONGED_FLOW_PATH = NODE_RED_DIR / "m2" / "prolonged_usage.json"
-CONFIGURATION_FLOW_PATH = NODE_RED_DIR / "m2" / "configuration.json"
+INGESTION_FLOW_PATH = NODE_RED_DIR / "flows" / "ingestion.json"
+ROUTING_FLOW_PATH = NODE_RED_DIR / "flows" / "routing.json"
+AGGREGATION_FLOW_PATH = NODE_RED_DIR / "flows" / "aggregation.json"
+HOUSEHOLD_ALERTS_FLOW_PATH = NODE_RED_DIR / "flows" / "household_alerts.json"
+PROLONGED_FLOW_PATH = NODE_RED_DIR / "flows" / "prolonged_usage.json"
+CONFIGURATION_FLOW_PATH = NODE_RED_DIR / "flows" / "configuration.json"
 NODE_RED_ENTRY = NODE_RED_DIR / "node_modules" / "node-red" / "red.js"
 
 DEFAULT_CONFIG: dict[str, Any] = {
@@ -84,7 +84,7 @@ def _build_configuration_test_harness(
     storage_out_id: str,
 ) -> list[dict[str, Any]]:
     """Build test-only receivers and config injectors in the temporary runtime."""
-    tab_id = "m2_cfg_test_harness_tab"
+    tab_id = "config_test_harness_tab"
 
     status_capture_code = "\n".join([
         "const copyPayload = msg.payload === undefined ? undefined : JSON.parse(JSON.stringify(msg.payload));",
@@ -105,7 +105,7 @@ def _build_configuration_test_harness(
         "    const startupList = flow.get('startupStatusEvents') || [];",
         "    startupList.push(record);",
         "    flow.set('startupStatusEvents', startupList);",
-        "    const g = global.get('m2Config');",
+        "    const g = global.get('alertConfig');",
         "    flow.set('startupGlobalConfig', g === undefined ? null : JSON.parse(JSON.stringify(g)));",
         "}",
         "const events = flow.get('statusEvents') || [];",
@@ -173,7 +173,7 @@ def _build_configuration_test_harness(
     ])
 
     get_events_code = "\n".join([
-        "const g = global.get('m2Config');",
+        "const g = global.get('alertConfig');",
         "msg.statusCode = 200;",
         "msg.headers = { 'content-type': 'application/json; charset=utf-8' };",
         "msg.payload = {",
@@ -218,20 +218,20 @@ def _build_configuration_test_harness(
             "type": "tab",
             "label": "Configuration Test Harness",
             "disabled": False,
-            "info": "Temporary test-only receivers and config injector for M2-07 tests.",
+            "info": "Temporary test-only receivers and config injector for alert configuration tests.",
         },
         {
-            "id": "m2_cfg_test_status_in",
+            "id": "config_test_status_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test config status in",
             "links": [cfg_status_out_id],
             "x": 150,
             "y": 80,
-            "wires": [["m2_cfg_test_status_capture"]],
+            "wires": [["config_test_status_capture"]],
         },
         {
-            "id": "m2_cfg_test_status_capture",
+            "id": "config_test_status_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture config acknowledgement",
@@ -244,17 +244,17 @@ def _build_configuration_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_cfg_test_household_in",
+            "id": "config_test_household_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test household alerts in",
             "links": [household_alerts_out_id],
             "x": 150,
             "y": 140,
-            "wires": [["m2_cfg_test_household_capture"]],
+            "wires": [["config_test_household_capture"]],
         },
         {
-            "id": "m2_cfg_test_household_capture",
+            "id": "config_test_household_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture household alert",
@@ -267,17 +267,17 @@ def _build_configuration_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_cfg_test_prolonged_in",
+            "id": "config_test_prolonged_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test prolonged alerts in",
             "links": [prolonged_alerts_out_id],
             "x": 150,
             "y": 200,
-            "wires": [["m2_cfg_test_prolonged_capture"]],
+            "wires": [["config_test_prolonged_capture"]],
         },
         {
-            "id": "m2_cfg_test_prolonged_capture",
+            "id": "config_test_prolonged_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture prolonged alert",
@@ -290,17 +290,17 @@ def _build_configuration_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_cfg_test_dash_in",
+            "id": "config_test_dash_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test dashboard in",
             "links": [live_readings_out_id],
             "x": 150,
             "y": 260,
-            "wires": [["m2_cfg_test_dash_capture"]],
+            "wires": [["config_test_dash_capture"]],
         },
         {
-            "id": "m2_cfg_test_dash_capture",
+            "id": "config_test_dash_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture dashboard snapshot",
@@ -313,17 +313,17 @@ def _build_configuration_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_cfg_test_storage_in",
+            "id": "config_test_storage_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test storage in",
             "links": [storage_out_id],
             "x": 150,
             "y": 320,
-            "wires": [["m2_cfg_test_storage_capture"]],
+            "wires": [["config_test_storage_capture"]],
         },
         {
-            "id": "m2_cfg_test_storage_capture",
+            "id": "config_test_storage_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture storage batch",
@@ -336,7 +336,7 @@ def _build_configuration_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_cfg_test_send_in",
+            "id": "config_test_send_in",
             "type": "http in",
             "z": tab_id,
             "name": "POST /__test/config",
@@ -346,10 +346,10 @@ def _build_configuration_test_harness(
             "skipBodyParsing": False,
             "x": 150,
             "y": 400,
-            "wires": [["m2_cfg_test_send_fn"]],
+            "wires": [["config_test_send_fn"]],
         },
         {
-            "id": "m2_cfg_test_send_fn",
+            "id": "config_test_send_fn",
             "type": "function",
             "z": tab_id,
             "name": "Inject config message",
@@ -359,10 +359,10 @@ def _build_configuration_test_harness(
             "libs": [],
             "x": 420,
             "y": 400,
-            "wires": [["m2_cfg_test_http_res"], ["m2_cfg_test_send_out"]],
+            "wires": [["config_test_http_res"], ["config_test_send_out"]],
         },
         {
-            "id": "m2_cfg_test_send_out",
+            "id": "config_test_send_out",
             "type": "link out",
             "z": tab_id,
             "name": "Test config out",
@@ -373,7 +373,7 @@ def _build_configuration_test_harness(
             "wires": [],
         },
         {
-            "id": "m2_cfg_test_get_in",
+            "id": "config_test_get_in",
             "type": "http in",
             "z": tab_id,
             "name": "GET /__test/events",
@@ -383,10 +383,10 @@ def _build_configuration_test_harness(
             "skipBodyParsing": False,
             "x": 150,
             "y": 460,
-            "wires": [["m2_cfg_test_get_fn"]],
+            "wires": [["config_test_get_fn"]],
         },
         {
-            "id": "m2_cfg_test_get_fn",
+            "id": "config_test_get_fn",
             "type": "function",
             "z": tab_id,
             "name": "Return test state",
@@ -396,10 +396,10 @@ def _build_configuration_test_harness(
             "libs": [],
             "x": 420,
             "y": 460,
-            "wires": [["m2_cfg_test_http_res"]],
+            "wires": [["config_test_http_res"]],
         },
         {
-            "id": "m2_cfg_test_reset_in",
+            "id": "config_test_reset_in",
             "type": "http in",
             "z": tab_id,
             "name": "POST /__test/reset",
@@ -409,10 +409,10 @@ def _build_configuration_test_harness(
             "skipBodyParsing": False,
             "x": 150,
             "y": 520,
-            "wires": [["m2_cfg_test_reset_fn"]],
+            "wires": [["config_test_reset_fn"]],
         },
         {
-            "id": "m2_cfg_test_reset_fn",
+            "id": "config_test_reset_fn",
             "type": "function",
             "z": tab_id,
             "name": "Reset test buckets",
@@ -422,10 +422,10 @@ def _build_configuration_test_harness(
             "libs": [],
             "x": 420,
             "y": 520,
-            "wires": [["m2_cfg_test_http_res"]],
+            "wires": [["config_test_http_res"]],
         },
         {
-            "id": "m2_cfg_test_mutate_in",
+            "id": "config_test_mutate_in",
             "type": "http in",
             "z": tab_id,
             "name": "POST /__test/mutate-ack",
@@ -435,10 +435,10 @@ def _build_configuration_test_harness(
             "skipBodyParsing": False,
             "x": 160,
             "y": 580,
-            "wires": [["m2_cfg_test_mutate_fn"]],
+            "wires": [["config_test_mutate_fn"]],
         },
         {
-            "id": "m2_cfg_test_mutate_fn",
+            "id": "config_test_mutate_fn",
             "type": "function",
             "z": tab_id,
             "name": "Toggle ack mutation",
@@ -448,10 +448,10 @@ def _build_configuration_test_harness(
             "libs": [],
             "x": 420,
             "y": 580,
-            "wires": [["m2_cfg_test_http_res"]],
+            "wires": [["config_test_http_res"]],
         },
         {
-            "id": "m2_cfg_test_http_res",
+            "id": "config_test_http_res",
             "type": "http response",
             "z": tab_id,
             "name": "Test HTTP response",
@@ -465,7 +465,7 @@ def _build_configuration_test_harness(
 
 
 class ConfigurationFlowTests(unittest.TestCase):
-    """End-to-end tests running all six M2 staging flows in real Node-RED."""
+    """End-to-end tests running all six standalone Node-RED flows together."""
 
     temp_dir: Path
     port: int
@@ -486,7 +486,7 @@ class ConfigurationFlowTests(unittest.TestCase):
             if not path.is_file():
                 raise FileNotFoundError(f"Required file not found: {path}")
 
-        cls.temp_dir = Path(tempfile.mkdtemp(prefix="m2-configuration-test-"))
+        cls.temp_dir = Path(tempfile.mkdtemp(prefix="configuration-test-"))
         cls.port = _find_free_port()
         cls.log_path = cls.temp_dir / "nodered.log"
 
@@ -505,20 +505,20 @@ class ConfigurationFlowTests(unittest.TestCase):
             (n for n in config_nodes if n.get("type") == "link out" and n.get("name") == "Configuration status out"),
             None,
         )
-        household_out = next((n for n in household_nodes if n.get("id") == "m2_hal_alerts_out"), None)
-        prolonged_out = next((n for n in prolonged_nodes if n.get("id") == "m2_dur_alerts_out"), None)
-        live_readings_out = next((n for n in aggregation_nodes if n.get("id") == "m2_agg_live_readings_out"), None)
-        storage_out = next((n for n in routing_nodes if n.get("id") == "m2_rt_storage_out"), None)
+        household_out = next((n for n in household_nodes if n.get("id") == "household_alert_alerts_out"), None)
+        prolonged_out = next((n for n in prolonged_nodes if n.get("id") == "duration_alerts_out"), None)
+        live_readings_out = next((n for n in aggregation_nodes if n.get("id") == "aggregation_live_readings_out"), None)
+        storage_out = next((n for n in routing_nodes if n.get("id") == "routing_storage_out"), None)
 
         if not (cfg_in and cfg_status_out and household_out and prolonged_out and live_readings_out and storage_out):
-            raise AssertionError("Required Link nodes not found across M2 staging exports")
+            raise AssertionError("Required Link nodes not found across standalone flow exports")
 
-        cfg_in["links"] = list(cfg_in.get("links") or []) + ["m2_cfg_test_send_out"]
-        cfg_status_out["links"] = list(cfg_status_out.get("links") or []) + ["m2_cfg_test_status_in"]
-        household_out["links"] = list(household_out.get("links") or []) + ["m2_cfg_test_household_in"]
-        prolonged_out["links"] = list(prolonged_out.get("links") or []) + ["m2_cfg_test_prolonged_in"]
-        live_readings_out["links"] = list(live_readings_out.get("links") or []) + ["m2_cfg_test_dash_in"]
-        storage_out["links"] = list(storage_out.get("links") or []) + ["m2_cfg_test_storage_in"]
+        cfg_in["links"] = list(cfg_in.get("links") or []) + ["config_test_send_out"]
+        cfg_status_out["links"] = list(cfg_status_out.get("links") or []) + ["config_test_status_in"]
+        household_out["links"] = list(household_out.get("links") or []) + ["config_test_household_in"]
+        prolonged_out["links"] = list(prolonged_out.get("links") or []) + ["config_test_prolonged_in"]
+        live_readings_out["links"] = list(live_readings_out.get("links") or []) + ["config_test_dash_in"]
+        storage_out["links"] = list(storage_out.get("links") or []) + ["config_test_storage_in"]
 
         combined_flows = (
             ingestion_nodes
@@ -544,7 +544,7 @@ class ConfigurationFlowTests(unittest.TestCase):
             f"    uiPort: {cls.port},\n"
             '    uiHost: "127.0.0.1",\n'
             '    flowFile: "flows.json",\n'
-            '    credentialSecret: "m2-configuration-test-secret",\n'
+            '    credentialSecret: "configuration-test-secret",\n'
             "    editorTheme: { tours: false },\n"
             '    logging: { console: { level: "warn", metrics: false, audit: false } }\n'
             "};\n"
@@ -632,8 +632,8 @@ class ConfigurationFlowTests(unittest.TestCase):
     def setUp(self) -> None:
         # Reset isolated alert engine node contexts via Node-RED Admin Context API.
         for ctx_path in (
-            "/context/node/m2_hal_evaluate/householdAlertState",
-            "/context/node/m2_dur_evaluate/prolongedUsageState",
+            "/context/node/household_alert_evaluate/householdAlertState",
+            "/context/node/duration_evaluate/prolongedUsageState",
         ):
             status, body = self._http_request("DELETE", ctx_path)
             self.assertIn(status, (200, 204, 404), f"Failed to clear {ctx_path}: {status} {body}")

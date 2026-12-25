@@ -1,4 +1,4 @@
-"""Automated integration tests for M2 stateless household power aggregation.
+"""Automated integration tests for stateless household power aggregation.
 
 Runs all three real Node-RED staging flows (``ingestion.json``, ``routing.json``,
 and ``aggregation.json``) together inside an isolated temporary Node-RED runtime
@@ -27,9 +27,9 @@ from typing import Any
 
 
 NODE_RED_DIR = Path(__file__).resolve().parents[1]
-INGESTION_FLOW_PATH = NODE_RED_DIR / "m2" / "ingestion.json"
-ROUTING_FLOW_PATH = NODE_RED_DIR / "m2" / "routing.json"
-AGGREGATION_FLOW_PATH = NODE_RED_DIR / "m2" / "aggregation.json"
+INGESTION_FLOW_PATH = NODE_RED_DIR / "flows" / "ingestion.json"
+ROUTING_FLOW_PATH = NODE_RED_DIR / "flows" / "routing.json"
+AGGREGATION_FLOW_PATH = NODE_RED_DIR / "flows" / "aggregation.json"
 NODE_RED_ENTRY = NODE_RED_DIR / "node_modules" / "node-red" / "red.js"
 
 
@@ -114,7 +114,7 @@ def _generate_14400_historical_batch() -> list[dict[str, Any]]:
 
 
 def _generate_realistic_preload_daily_batches() -> list[list[dict[str, Any]]]:
-    """Generate M1's realistic 14,755-reading historical preload split by MYT day.
+    """Generate a realistic 14,755-reading simulator historical preload split by MYT day.
 
     - 30 full MYT days: 96 x 15-min intervals x 5 appliances = 480 readings/day (14,400)
     - Partial current MYT day (00:00 to 17:30 MYT inclusive): 71 intervals x 5 = 355 readings
@@ -158,7 +158,7 @@ def _build_aggregation_test_harness(
     agg_live_in_id: str,
 ) -> list[dict[str, Any]]:
     """Build test-only receivers and internal injector appended only in temp runtime."""
-    tab_id = "m2_agg_test_harness_tab"
+    tab_id = "aggregation_test_harness_tab"
 
     def _agg_capture_func(bucket_key: str, branch_name: str) -> str:
         return "\n".join([
@@ -265,17 +265,17 @@ def _build_aggregation_test_harness(
             "info": "Temporary test-only receivers and internal injector.",
         },
         {
-            "id": "m2_agg_test_dash_in",
+            "id": "aggregation_test_dash_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test dashboard in",
             "links": [live_readings_out_id],
             "x": 140,
             "y": 80,
-            "wires": [["m2_agg_test_dash_capture"]],
+            "wires": [["aggregation_test_dash_capture"]],
         },
         {
-            "id": "m2_agg_test_dash_capture",
+            "id": "aggregation_test_dash_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture dashboard event",
@@ -288,17 +288,17 @@ def _build_aggregation_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_agg_test_alert_in",
+            "id": "aggregation_test_alert_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test alert in",
             "links": [alert_out_id],
             "x": 140,
             "y": 140,
-            "wires": [["m2_agg_test_alert_capture"]],
+            "wires": [["aggregation_test_alert_capture"]],
         },
         {
-            "id": "m2_agg_test_alert_capture",
+            "id": "aggregation_test_alert_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture alert event",
@@ -311,17 +311,17 @@ def _build_aggregation_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_agg_test_storage_in",
+            "id": "aggregation_test_storage_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test storage in",
             "links": [storage_out_id],
             "x": 140,
             "y": 200,
-            "wires": [["m2_agg_test_storage_capture"]],
+            "wires": [["aggregation_test_storage_capture"]],
         },
         {
-            "id": "m2_agg_test_storage_capture",
+            "id": "aggregation_test_storage_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture storage event",
@@ -334,7 +334,7 @@ def _build_aggregation_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_agg_test_diag_capture",
+            "id": "aggregation_test_diag_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture diagnostic event",
@@ -347,7 +347,7 @@ def _build_aggregation_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_agg_test_get_in",
+            "id": "aggregation_test_get_in",
             "type": "http in",
             "z": tab_id,
             "name": "GET /__test/events",
@@ -357,10 +357,10 @@ def _build_aggregation_test_harness(
             "skipBodyParsing": False,
             "x": 140,
             "y": 340,
-            "wires": [["m2_agg_test_get_fn"]],
+            "wires": [["aggregation_test_get_fn"]],
         },
         {
-            "id": "m2_agg_test_get_fn",
+            "id": "aggregation_test_get_fn",
             "type": "function",
             "z": tab_id,
             "name": "Return captured events",
@@ -370,10 +370,10 @@ def _build_aggregation_test_harness(
             "libs": [],
             "x": 380,
             "y": 340,
-            "wires": [["m2_agg_test_http_res"]],
+            "wires": [["aggregation_test_http_res"]],
         },
         {
-            "id": "m2_agg_test_reset_in",
+            "id": "aggregation_test_reset_in",
             "type": "http in",
             "z": tab_id,
             "name": "POST /__test/reset",
@@ -383,10 +383,10 @@ def _build_aggregation_test_harness(
             "skipBodyParsing": False,
             "x": 140,
             "y": 400,
-            "wires": [["m2_agg_test_reset_fn"]],
+            "wires": [["aggregation_test_reset_fn"]],
         },
         {
-            "id": "m2_agg_test_reset_fn",
+            "id": "aggregation_test_reset_fn",
             "type": "function",
             "z": tab_id,
             "name": "Reset captured events",
@@ -396,10 +396,10 @@ def _build_aggregation_test_harness(
             "libs": [],
             "x": 380,
             "y": 400,
-            "wires": [["m2_agg_test_http_res"]],
+            "wires": [["aggregation_test_http_res"]],
         },
         {
-            "id": "m2_agg_test_mutate_in",
+            "id": "aggregation_test_mutate_in",
             "type": "http in",
             "z": tab_id,
             "name": "POST /__test/mutate-mode",
@@ -409,10 +409,10 @@ def _build_aggregation_test_harness(
             "skipBodyParsing": False,
             "x": 150,
             "y": 460,
-            "wires": [["m2_agg_test_mutate_fn"]],
+            "wires": [["aggregation_test_mutate_fn"]],
         },
         {
-            "id": "m2_agg_test_mutate_fn",
+            "id": "aggregation_test_mutate_fn",
             "type": "function",
             "z": tab_id,
             "name": "Configure mutation target",
@@ -422,10 +422,10 @@ def _build_aggregation_test_harness(
             "libs": [],
             "x": 390,
             "y": 460,
-            "wires": [["m2_agg_test_http_res"]],
+            "wires": [["aggregation_test_http_res"]],
         },
         {
-            "id": "m2_agg_test_inject_in",
+            "id": "aggregation_test_inject_in",
             "type": "http in",
             "z": tab_id,
             "name": "POST /__test/inject-live",
@@ -435,10 +435,10 @@ def _build_aggregation_test_harness(
             "skipBodyParsing": False,
             "x": 150,
             "y": 520,
-            "wires": [["m2_agg_test_inject_fn"]],
+            "wires": [["aggregation_test_inject_fn"]],
         },
         {
-            "id": "m2_agg_test_inject_fn",
+            "id": "aggregation_test_inject_fn",
             "type": "function",
             "z": tab_id,
             "name": "Emit internal live message",
@@ -448,10 +448,10 @@ def _build_aggregation_test_harness(
             "libs": [],
             "x": 390,
             "y": 520,
-            "wires": [["m2_agg_test_http_res"], ["m2_agg_test_inject_out"]],
+            "wires": [["aggregation_test_http_res"], ["aggregation_test_inject_out"]],
         },
         {
-            "id": "m2_agg_test_inject_out",
+            "id": "aggregation_test_inject_out",
             "type": "link out",
             "z": tab_id,
             "name": "Test internal inject out",
@@ -462,7 +462,7 @@ def _build_aggregation_test_harness(
             "wires": [],
         },
         {
-            "id": "m2_agg_test_http_res",
+            "id": "aggregation_test_http_res",
             "type": "http response",
             "z": tab_id,
             "name": "Test HTTP response",
@@ -489,7 +489,7 @@ class AggregationFlowTests(unittest.TestCase):
             if not path.is_file():
                 raise FileNotFoundError(f"Required file not found: {path}")
 
-        cls.temp_dir = Path(tempfile.mkdtemp(prefix="m2-aggregation-test-"))
+        cls.temp_dir = Path(tempfile.mkdtemp(prefix="aggregation-test-"))
         cls.port = _find_free_port()
         cls.log_path = cls.temp_dir / "nodered.log"
 
@@ -498,7 +498,7 @@ class AggregationFlowTests(unittest.TestCase):
         aggregation_nodes = json.loads(AGGREGATION_FLOW_PATH.read_text(encoding="utf-8"))
 
         storage_out = next(
-            (n for n in routing_nodes if n.get("id") == "m2_rt_storage_out"),
+            (n for n in routing_nodes if n.get("id") == "routing_storage_out"),
             None,
         )
         agg_live_in = next(
@@ -517,18 +517,18 @@ class AggregationFlowTests(unittest.TestCase):
             raise AssertionError("Required routing/aggregation Link nodes were not found in exports")
 
         # Attach test-only receivers solely inside the temporary combined flows.json
-        storage_out["links"] = list(storage_out.get("links") or []) + ["m2_agg_test_storage_in"]
-        live_readings_out["links"] = list(live_readings_out.get("links") or []) + ["m2_agg_test_dash_in"]
-        alert_out["links"] = list(alert_out.get("links") or []) + ["m2_agg_test_alert_in"]
-        agg_live_in["links"] = list(agg_live_in.get("links") or []) + ["m2_agg_test_inject_out"]
+        storage_out["links"] = list(storage_out.get("links") or []) + ["aggregation_test_storage_in"]
+        live_readings_out["links"] = list(live_readings_out.get("links") or []) + ["aggregation_test_dash_in"]
+        alert_out["links"] = list(alert_out.get("links") or []) + ["aggregation_test_alert_in"]
+        agg_live_in["links"] = list(agg_live_in.get("links") or []) + ["aggregation_test_inject_out"]
 
         # Tap aggregation diagnostic output in the temp copy when present
         agg_fn = next(
-            (n for n in aggregation_nodes if n.get("id") == "m2_agg_compute_total"),
+            (n for n in aggregation_nodes if n.get("id") == "aggregation_compute_total"),
             None,
         )
         if agg_fn and isinstance(agg_fn.get("wires"), list) and len(agg_fn["wires"]) >= 2:
-            agg_fn["wires"][1] = list(agg_fn["wires"][1]) + ["m2_agg_test_diag_capture"]
+            agg_fn["wires"][1] = list(agg_fn["wires"][1]) + ["aggregation_test_diag_capture"]
 
         combined_flows = (
             ingestion_nodes
@@ -901,7 +901,7 @@ class AggregationFlowTests(unittest.TestCase):
         self.assertEqual(captured["alert"], [], "Malformed internal msg must not reach Alert processing out")
         self.assertEqual(len(captured["diagnostics"]), 1, "Expected one controlled diagnostic event")
         diag = captured["diagnostics"][0]
-        self.assertEqual(diag.get("event"), "m2_aggregation_contract_violation")
+        self.assertEqual(diag.get("event"), "aggregation_contract_violation")
         self.assertTrue(diag.get("reason"))
         self.assertNotIn("readings", diag)
 

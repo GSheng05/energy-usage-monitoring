@@ -1,6 +1,6 @@
-"""Automated integration tests for M2 HTTP ingestion and input validation.
+"""Automated integration tests for Node-RED HTTP ingestion and input validation.
 
-Runs the real Node-RED flow exported in ``node-red/m2/ingestion.json`` inside an
+Runs the real Node-RED flow exported in ``node-red/flows/ingestion.json`` inside an
 isolated temporary Node-RED runtime bound to 127.0.0.1 with an ephemeral port,
 plus a test-only Link In receiver attached in the temporary copy to verify
 downstream messages emitted from ``Validated readings out``.
@@ -25,7 +25,7 @@ from typing import Any
 
 
 NODE_RED_DIR = Path(__file__).resolve().parents[1]
-INGESTION_FLOW_PATH = NODE_RED_DIR / "m2" / "ingestion.json"
+INGESTION_FLOW_PATH = NODE_RED_DIR / "flows" / "ingestion.json"
 NODE_MODULES_DIR = NODE_RED_DIR / "node_modules"
 
 
@@ -61,15 +61,15 @@ def _single_reading(
 
 def _build_test_harness_nodes(validated_out_id: str) -> list[dict[str, Any]]:
     """Build test-only receiver nodes appended solely inside the temporary runtime."""
-    tab_id = "m2_test_harness_tab"
-    link_in_id = "m2_test_rx_link_in"
-    capture_fn_id = "m2_test_rx_capture"
-    get_in_id = "m2_test_get_events_in"
-    get_fn_id = "m2_test_get_events_fn"
-    get_res_id = "m2_test_get_events_res"
-    reset_in_id = "m2_test_reset_in"
-    reset_fn_id = "m2_test_reset_fn"
-    reset_res_id = "m2_test_reset_res"
+    tab_id = "ingestion_test_harness_tab"
+    link_in_id = "ingestion_test_rx_link_in"
+    capture_fn_id = "ingestion_test_rx_capture"
+    get_in_id = "ingestion_test_get_events_in"
+    get_fn_id = "ingestion_test_get_events_fn"
+    get_res_id = "ingestion_test_get_events_res"
+    reset_in_id = "ingestion_test_reset_in"
+    reset_fn_id = "ingestion_test_reset_fn"
+    reset_res_id = "ingestion_test_reset_res"
 
     capture_code = "\n".join([
         "const events = flow.get('capturedEvents') || [];",
@@ -212,7 +212,7 @@ def _build_test_harness_nodes(validated_out_id: str) -> list[dict[str, Any]]:
 
 
 class IngestionFlowTests(unittest.TestCase):
-    """End-to-end tests against Node-RED running node-red/m2/ingestion.json."""
+    """End-to-end tests against Node-RED running node-red/flows/ingestion.json."""
 
     temp_dir: Path
     junction_path: Path
@@ -227,7 +227,7 @@ class IngestionFlowTests(unittest.TestCase):
         if not NODE_MODULES_DIR.is_dir():
             raise FileNotFoundError(f"Missing node_modules directory: {NODE_MODULES_DIR}")
 
-        cls.temp_dir = Path(tempfile.mkdtemp(prefix="m2-ingestion-test-"))
+        cls.temp_dir = Path(tempfile.mkdtemp(prefix="ingestion-test-"))
         cls.junction_path = cls.temp_dir / "node_modules"
         cls.port = _find_free_port()
         cls.log_path = cls.temp_dir / "nodered.log"
@@ -257,7 +257,7 @@ class IngestionFlowTests(unittest.TestCase):
                 f"Expected exactly one 'Validated readings out' link out node, found {len(validated_out_nodes)}"
             )
         validated_out = validated_out_nodes[0]
-        validated_out["links"] = list(validated_out.get("links") or []) + ["m2_test_rx_link_in"]
+        validated_out["links"] = list(validated_out.get("links") or []) + ["ingestion_test_rx_link_in"]
 
         combined_flows = exported_nodes + _build_test_harness_nodes(validated_out["id"])
         (cls.temp_dir / "flows.json").write_text(

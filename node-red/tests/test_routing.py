@@ -1,7 +1,7 @@
-"""Automated integration tests for M2 live and historical data routing.
+"""Automated integration tests for Node-RED live and historical data routing.
 
-Runs the real Node-RED staging flows (``node-red/m2/ingestion.json`` and
-``node-red/m2/routing.json``) together inside an isolated temporary Node-RED
+Runs the real Node-RED staging flows (``node-red/flows/ingestion.json`` and
+``node-red/flows/routing.json``) together inside an isolated temporary Node-RED
 runtime launched directly via ``node node_modules/node-red/red.js`` (no
 symlinks, directory junctions, or administrative privileges required).
 
@@ -27,8 +27,8 @@ from typing import Any
 
 
 NODE_RED_DIR = Path(__file__).resolve().parents[1]
-INGESTION_FLOW_PATH = NODE_RED_DIR / "m2" / "ingestion.json"
-ROUTING_FLOW_PATH = NODE_RED_DIR / "m2" / "routing.json"
+INGESTION_FLOW_PATH = NODE_RED_DIR / "flows" / "ingestion.json"
+ROUTING_FLOW_PATH = NODE_RED_DIR / "flows" / "routing.json"
 NODE_RED_ENTRY = NODE_RED_DIR / "node_modules" / "node-red" / "red.js"
 
 
@@ -93,7 +93,7 @@ def _build_routing_test_harness(
     validated_in_id: str,
 ) -> list[dict[str, Any]]:
     """Build test-only receiver and internal-injector nodes for the temp runtime."""
-    tab_id = "m2_rt_test_harness_tab"
+    tab_id = "routing_test_harness_tab"
 
     def _capture_func(bucket_key: str, branch_name: str) -> str:
         return "\n".join([
@@ -184,17 +184,17 @@ def _build_routing_test_harness(
             "info": "Temporary test-only receivers and internal injector.",
         },
         {
-            "id": "m2_rt_test_storage_in",
+            "id": "routing_test_storage_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test storage in",
             "links": [storage_out_id],
             "x": 140,
             "y": 80,
-            "wires": [["m2_rt_test_storage_capture"]],
+            "wires": [["routing_test_storage_capture"]],
         },
         {
-            "id": "m2_rt_test_storage_capture",
+            "id": "routing_test_storage_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture storage event",
@@ -207,17 +207,17 @@ def _build_routing_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_rt_test_live_in",
+            "id": "routing_test_live_in",
             "type": "link in",
             "z": tab_id,
             "name": "Test live in",
             "links": [live_out_id],
             "x": 140,
             "y": 140,
-            "wires": [["m2_rt_test_live_capture"]],
+            "wires": [["routing_test_live_capture"]],
         },
         {
-            "id": "m2_rt_test_live_capture",
+            "id": "routing_test_live_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture live event",
@@ -230,7 +230,7 @@ def _build_routing_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_rt_test_diag_capture",
+            "id": "routing_test_diag_capture",
             "type": "function",
             "z": tab_id,
             "name": "Capture diagnostic event",
@@ -243,7 +243,7 @@ def _build_routing_test_harness(
             "wires": [[]],
         },
         {
-            "id": "m2_rt_test_get_in",
+            "id": "routing_test_get_in",
             "type": "http in",
             "z": tab_id,
             "name": "GET /__test/events",
@@ -253,10 +253,10 @@ def _build_routing_test_harness(
             "skipBodyParsing": False,
             "x": 140,
             "y": 280,
-            "wires": [["m2_rt_test_get_fn"]],
+            "wires": [["routing_test_get_fn"]],
         },
         {
-            "id": "m2_rt_test_get_fn",
+            "id": "routing_test_get_fn",
             "type": "function",
             "z": tab_id,
             "name": "Return captured events",
@@ -266,10 +266,10 @@ def _build_routing_test_harness(
             "libs": [],
             "x": 380,
             "y": 280,
-            "wires": [["m2_rt_test_http_res"]],
+            "wires": [["routing_test_http_res"]],
         },
         {
-            "id": "m2_rt_test_reset_in",
+            "id": "routing_test_reset_in",
             "type": "http in",
             "z": tab_id,
             "name": "POST /__test/reset",
@@ -279,10 +279,10 @@ def _build_routing_test_harness(
             "skipBodyParsing": False,
             "x": 140,
             "y": 340,
-            "wires": [["m2_rt_test_reset_fn"]],
+            "wires": [["routing_test_reset_fn"]],
         },
         {
-            "id": "m2_rt_test_reset_fn",
+            "id": "routing_test_reset_fn",
             "type": "function",
             "z": tab_id,
             "name": "Reset captured events",
@@ -292,10 +292,10 @@ def _build_routing_test_harness(
             "libs": [],
             "x": 380,
             "y": 340,
-            "wires": [["m2_rt_test_http_res"]],
+            "wires": [["routing_test_http_res"]],
         },
         {
-            "id": "m2_rt_test_mutate_in",
+            "id": "routing_test_mutate_in",
             "type": "http in",
             "z": tab_id,
             "name": "POST /__test/mutate-mode",
@@ -305,10 +305,10 @@ def _build_routing_test_harness(
             "skipBodyParsing": False,
             "x": 150,
             "y": 400,
-            "wires": [["m2_rt_test_mutate_fn"]],
+            "wires": [["routing_test_mutate_fn"]],
         },
         {
-            "id": "m2_rt_test_mutate_fn",
+            "id": "routing_test_mutate_fn",
             "type": "function",
             "z": tab_id,
             "name": "Configure mutation target",
@@ -318,10 +318,10 @@ def _build_routing_test_harness(
             "libs": [],
             "x": 390,
             "y": 400,
-            "wires": [["m2_rt_test_http_res"]],
+            "wires": [["routing_test_http_res"]],
         },
         {
-            "id": "m2_rt_test_inject_in",
+            "id": "routing_test_inject_in",
             "type": "http in",
             "z": tab_id,
             "name": "POST /__test/inject-internal",
@@ -331,10 +331,10 @@ def _build_routing_test_harness(
             "skipBodyParsing": False,
             "x": 160,
             "y": 460,
-            "wires": [["m2_rt_test_inject_fn"]],
+            "wires": [["routing_test_inject_fn"]],
         },
         {
-            "id": "m2_rt_test_inject_fn",
+            "id": "routing_test_inject_fn",
             "type": "function",
             "z": tab_id,
             "name": "Emit internal message",
@@ -344,10 +344,10 @@ def _build_routing_test_harness(
             "libs": [],
             "x": 390,
             "y": 460,
-            "wires": [["m2_rt_test_http_res"], ["m2_rt_test_inject_out"]],
+            "wires": [["routing_test_http_res"], ["routing_test_inject_out"]],
         },
         {
-            "id": "m2_rt_test_inject_out",
+            "id": "routing_test_inject_out",
             "type": "link out",
             "z": tab_id,
             "name": "Test internal inject out",
@@ -358,7 +358,7 @@ def _build_routing_test_harness(
             "wires": [],
         },
         {
-            "id": "m2_rt_test_http_res",
+            "id": "routing_test_http_res",
             "type": "http response",
             "z": tab_id,
             "name": "Test HTTP response",
@@ -388,7 +388,7 @@ class RoutingFlowTests(unittest.TestCase):
         if not NODE_RED_ENTRY.is_file():
             raise FileNotFoundError(f"Missing Node-RED entry script: {NODE_RED_ENTRY}")
 
-        cls.temp_dir = Path(tempfile.mkdtemp(prefix="m2-routing-test-"))
+        cls.temp_dir = Path(tempfile.mkdtemp(prefix="routing-test-"))
         cls.port = _find_free_port()
         cls.log_path = cls.temp_dir / "nodered.log"
 
@@ -397,7 +397,7 @@ class RoutingFlowTests(unittest.TestCase):
 
         # Verify Link Out -> Link In contract between exported staging files
         ing_out = next(
-            (n for n in ingestion_nodes if n.get("id") == "m2_ing_validated_out"),
+            (n for n in ingestion_nodes if n.get("id") == "ingestion_validated_out"),
             None,
         )
         rt_in = next(
@@ -416,17 +416,17 @@ class RoutingFlowTests(unittest.TestCase):
             raise AssertionError("Required ingestion/routing Link nodes were not found in exports")
 
         # Attach test-only receivers solely inside the temporary combined flows.json
-        storage_out["links"] = list(storage_out.get("links") or []) + ["m2_rt_test_storage_in"]
-        live_out["links"] = list(live_out.get("links") or []) + ["m2_rt_test_live_in"]
-        rt_in["links"] = list(rt_in.get("links") or []) + ["m2_rt_test_inject_out"]
+        storage_out["links"] = list(storage_out.get("links") or []) + ["routing_test_storage_in"]
+        live_out["links"] = list(live_out.get("links") or []) + ["routing_test_live_in"]
+        rt_in["links"] = list(rt_in.get("links") or []) + ["routing_test_inject_out"]
 
         # Tap the routing contract guard diagnostic output in the temp copy when present
         guard_node = next(
-            (n for n in routing_nodes if n.get("id") == "m2_rt_validate_contract"),
+            (n for n in routing_nodes if n.get("id") == "routing_validate_contract"),
             None,
         )
         if guard_node and isinstance(guard_node.get("wires"), list) and len(guard_node["wires"]) >= 2:
-            guard_node["wires"][1] = list(guard_node["wires"][1]) + ["m2_rt_test_diag_capture"]
+            guard_node["wires"][1] = list(guard_node["wires"][1]) + ["routing_test_diag_capture"]
 
         combined_flows = (
             ingestion_nodes
@@ -766,7 +766,7 @@ class RoutingFlowTests(unittest.TestCase):
         self.assertEqual(captured["live"], [], "Malformed internal message must not reach Live processing out")
         self.assertEqual(len(captured["diagnostics"]), 1, "Expected one controlled diagnostic event")
         diag = captured["diagnostics"][0]
-        self.assertEqual(diag.get("event"), "m2_routing_contract_violation")
+        self.assertEqual(diag.get("event"), "routing_contract_violation")
         self.assertTrue(diag.get("reason"))
         # Ensure full reading payloads are not leaked into diagnostics
         self.assertNotIn("payload", diag)
