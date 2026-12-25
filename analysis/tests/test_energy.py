@@ -72,12 +72,6 @@ class ReadingValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "mapping"):
             validate_reading(None)
 
-    def test_validation_error_identifies_reading_index(self) -> None:
-        with self.assertRaisesRegex(ValueError, r"index 1: .*energy_kwh"):
-            validate_readings([
-                make_reading(), dict(make_reading(), energy_kwh=-1)
-            ])
-
     def test_duplicate_readings_are_rejected(self) -> None:
         equivalent_utc = make_reading(timestamp="2026-12-22T12:02:00+00:00")
         with self.assertRaisesRegex(ValueError, "duplicate reading"):
@@ -88,6 +82,15 @@ class ReadingValidationTests(unittest.TestCase):
             make_reading(), make_reading(appliance="fridge")
         ])
         self.assertEqual(len(readings), 2)
+
+    def test_validation_error_identifies_reading_index(self) -> None:
+        for appliance in ("aircon", "fridge"):
+            with self.subTest(appliance=appliance):
+                invalid = make_reading(appliance=appliance, energy_kwh=-1)
+                with self.assertRaisesRegex(
+                    ValueError, "index 1: .*energy_kwh"
+                ):
+                    validate_readings([make_reading(), invalid])
 
     def test_input_is_unchanged_and_result_immutable(self) -> None:
         raw = aircon_example()
@@ -131,6 +134,8 @@ class TimestampTests(unittest.TestCase):
             "2026-12-22T12:02:00+00:00:00.5",
             "2026-02-30T12:02:00Z",
             "9999-12-31T23:59:59Z",
+            [],
+            {},
             None,
         )
         for timestamp in invalid_timestamps:

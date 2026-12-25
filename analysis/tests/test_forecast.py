@@ -8,10 +8,13 @@ from analysis.config import APPLIANCE_COUNT, MALAYSIA_TIME
 from analysis.energy import validate_readings
 from analysis.forecast import calculate_forecast
 from analysis.tests.fixtures import (
+    PRELOAD_MINUTES,
+    PRELOAD_ROWS_TODAY,
     RawReading,
     make_batch,
     make_day_readings,
     make_history,
+    without_batch,
 )
 
 _TODAY = date(2026, 12, 23)
@@ -28,12 +31,11 @@ class ForecastTests(unittest.TestCase):
         start = datetime(2026, 12, 23, 17, 30, tzinfo=MALAYSIA_TIME)
         history = make_history(_TODAY, 30)
         transition = make_day_readings(
-            _TODAY, transition_minutes=17 * 60 + 30, daily_energy_kwh=10
+            _TODAY, transition_minutes=PRELOAD_MINUTES, daily_energy_kwh=10
         )
-        preload_size = 355
-        self.assertEqual(len(history) + preload_size, 14755)
+        self.assertEqual(len(history) + PRELOAD_ROWS_TODAY, 14_755)
         for count in (0, APPLIANCE_COUNT):
-            end = preload_size + count
+            end = PRELOAD_ROWS_TODAY + count
             rows = validate_readings(history + transition[:end])
             self.assertEqual(calculate_forecast(rows), Decimal("120.00"))
 
@@ -132,17 +134,18 @@ class ForecastCoverageTests(unittest.TestCase):
 
     def test_missing_entire_batch_excludes_day(self) -> None:
         rows = make_day_readings(self.day)
-        self.assertIsNone(self._forecast_for_day(rows[:5] + rows[10:]))
+        self.assertIsNone(self._forecast_for_day(without_batch(rows, 1)))
 
     def test_missing_start_or_end_excludes_day(self) -> None:
         rows = make_day_readings(self.day)
-        for partial in (rows[5:], rows[:-5]):
-            with self.subTest(length=len(partial)):
+        for index in (0, -1):
+            with self.subTest(missing_batch=index):
+                partial = without_batch(rows, index)
                 self.assertIsNone(self._forecast_for_day(partial))
 
     def test_correct_row_count_with_wrong_timestamp(self) -> None:
         rows = make_day_readings(self.day)
-        for row in rows[5:10]:
+        for row in rows[APPLIANCE_COUNT : 2 * APPLIANCE_COUNT]:
             row["timestamp"] = row["timestamp"].replace(":15:00Z", ":16:00Z")
         self.assertEqual(len(rows), 480)
         self.assertIsNone(self._forecast_for_day(rows))
@@ -167,9 +170,9 @@ class ForecastCoverageTests(unittest.TestCase):
 
     def test_live_day_with_gap_is_incomplete(self) -> None:
         rows = make_day_readings(self.day, interval_minutes=2)
-        self.assertIsNone(self._forecast_for_day(rows[:50] + rows[55:]))
+        self.assertIsNone(self._forecast_for_day(without_batch(rows, 10)))
         # Without historical evidence, a gap after midnight is ambiguous.
-        self.assertIsNone(self._forecast_for_day(rows[:5] + rows[10:]))
+        self.assertIsNone(self._forecast_for_day(without_batch(rows, 1)))
 
     def test_transition_day_with_aligned_or_shortened_step(self) -> None:
         for minute in (12 * 60, 12 * 60 + 7, 17 * 60 + 31):
@@ -181,7 +184,7 @@ class ForecastCoverageTests(unittest.TestCase):
 
     def test_transition_day_with_missing_live_batch(self) -> None:
         rows = make_day_readings(self.day, transition_minutes=12 * 60 + 7)
-        self.assertIsNone(self._forecast_for_day(rows[:-20] + rows[-15:]))
+        self.assertIsNone(self._forecast_for_day(without_batch(rows, -4)))
 
     def test_early_transition_with_previous_historical_day(self) -> None:
         transition = _TODAY - _DAY
@@ -195,7 +198,7 @@ class ForecastCoverageTests(unittest.TestCase):
         rows = make_day_readings(transition, interval_minutes=2)
         previous = make_history(transition, 6)
         readings = validate_readings(
-            previous + rows[:5] + rows[10:] + _today()
+            previous + without_batch(rows, 1) + _today()
         )
         self.assertIsNone(calculate_forecast(readings))
 
@@ -213,7 +216,9 @@ class ForecastCoverageTests(unittest.TestCase):
         )
         midnight = start.replace(minute=0)
         self.assertIsNone(calculate_forecast(readings, live_start=midnight))
-        missing = validate_readings(history + rows[:5] + rows[10:] + _today())
+        missing = validate_readings(
+            history + without_batch(rows, 1) + _today()
+        )
         self.assertIsNone(calculate_forecast(missing, live_start=start))
 
     def test_known_start_preserves_live_offset_on_following_day(self) -> None:

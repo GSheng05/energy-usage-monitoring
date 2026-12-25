@@ -1,11 +1,16 @@
 # Analysis (M3)
 
 Functional-style module for cost, peak hours, saving tips and cost forecast. Results go back to
-Node-RED. Integration details remain to be agreed in [interfaces.md](../docs/interfaces.md).
+Node-RED through the agreed local HTTP API. See the [API contract](M3_CONFIRMATIONS.md#3-analysis-api-contract).
 
 ## Session 1 - Setup, energy aggregation and electricity cost
 
-Requires Python 3.10 or later. No third-party packages are required.
+Requires Python 3.10 or later. The calculation and SQLite modules use only
+the standard library. Session 5 adds Flask for the HTTP service.
+Complete the [project Python setup](../README.md#python-setup-once-per-checkout)
+before running the commands below. The simulator and analysis share the
+root `.venv/` environment. All PowerShell commands use its interpreter
+directly from the repository root.
 
 | File | Responsibility |
 | --- | --- |
@@ -88,8 +93,8 @@ press Ctrl+C to stop. Before using Node-RED, disable the fake readings and
 start the agreed intake flow with an isolated demo database.
 
 ```powershell
-python simulator/main.py --print --start 2026-12-25T17:30 --past-days 30
-python simulator/main.py --start 2026-12-25T17:30 --past-days 30
+.\.venv\Scripts\python.exe simulator/main.py --print --start 2026-12-25T17:30 --past-days 30
+.\.venv\Scripts\python.exe simulator/main.py --start 2026-12-25T17:30 --past-days 30
 ```
 
 The default preload has 14,400 readings for 30 complete days and 355 for
@@ -273,16 +278,101 @@ Pass optional tariff and `live_start` settings to `analyze_readings` as before.
 Run the Session 4 tests alone from the repository root.
 
 ```powershell
-python -B -m unittest analysis.tests.test_data_loader analysis.tests.test_integration -v
+.\.venv\Scripts\python.exe -B -m unittest analysis.tests.test_data_loader analysis.tests.test_integration -v
 ```
+
+## Session 5 - Flask analysis API (Phase 9)
+
+| File | Responsibility |
+| --- | --- |
+| `app.py` | Local GET endpoint, JSON responses and HTTP error handling |
+| `requirements.txt` | Flask dependency for the HTTP service and its tests |
+| `tests/test_app.py` | API contract and database integration tests |
+
+### Install and start
+
+Complete the [one-time Python setup](../README.md#python-setup-once-per-checkout)
+to create the project environment and install Flask from
+`analysis/requirements.txt`. The shared setup avoids relying on whichever
+Python installation is first on the system PATH.
+
+From the repository root, start the API:
+
+```powershell
+.\.venv\Scripts\python.exe -m analysis.app
+```
+
+Select that same interpreter in VS Code. There is no need to activate
+the environment to run these explicit interpreter commands.
+
+The built-in Flask server is bound to `127.0.0.1:5000` for the local demo.
+Keep this terminal running and use a second terminal to request the result.
+
+```powershell
+Invoke-RestMethod -Uri 'http://127.0.0.1:5000/analysis'
+```
+
+Start Node-RED and populate the agreed `node-red/readings.db` before checking
+live results. The API can start independently of Node-RED. A missing database
+returns HTTP 503 until the database is available. `create_app(database_path)`
+also accepts an existing isolated database path for automated tests.
+
+### Response contract
+
+Each GET loads a fresh read-only snapshot and calls the existing analysis
+pipeline. The API does not change tariff settings, store data or calculate
+alerts. M2 polls every 10 real seconds with a five-second timeout and skips
+overlapping requests.
+
+An example HTTP 200 response for an existing empty readings table is:
+
+```json
+{
+  "cost": 0.0,
+  "peakHour": "N/A",
+  "tip": "No energy usage data available yet.",
+  "forecast": null
+}
+```
+
+| HTTP status | Meaning | JSON body |
+| --- | --- | --- |
+| `200` | Successful analysis, including empty data | Four agreed result fields |
+| `503` | SQLite database unavailable or unreadable | `{"error": "Analysis database unavailable"}` |
+| `500` | Unexpected analysis or response failure | `{"error": "Internal analysis error"}` |
+
+Valid zero usage produces numeric zero cost and (with sufficient complete
+history) numeric zero forecast. Error bodies contain no internal paths or
+tracebacks; diagnostic details are logged by Flask. SQLite's lock wait is
+limited to two seconds to leave time for responding within M2's timeout.
+The overall response time also depends on database and machine workload.
+
+The Node-RED poller must forward successful results to `Analysis in` and
+handle availability separately using M2's confirmed flow contract. Shared
+flow and dashboard wiring remain part of Phase 10.
+
+### Test the service
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest analysis.tests.test_app -v
+```
+
+Using M1's seed-0 simulator (25 December 2026, 17:30 MYT), a temporary
+database of 14,755 readings produced matching direct-pipeline and HTTP
+results. Three local GET requests took 0.495-0.737 seconds; an exclusive
+database lock returned HTTP 503 in 3.203 seconds, and the next successful
+GET took 0.545 seconds after releasing the lock. These are measured demo
+results, not guaranteed timings for every data volume or machine.
 
 ## Run tests
 
-Run the full analysis suite from the repository root.
+Run the full analysis suite and simulator regression suite from the
+repository root after completing the Python setup.
 
 ```powershell
-python -B -m unittest discover -s analysis/tests -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s analysis/tests -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s simulator/tests -t simulator
 ```
 
-The Node-RED/HTTP integration remains planned for later sessions. See
+The Flask service is implemented. Shared Node-RED integration remains pending. See
 [M3_IMPLEMENTATION_PLAN.md](M3_IMPLEMENTATION_PLAN.md).
