@@ -64,7 +64,8 @@
         "name": "Alert processing out",
         "mode": "link",
         "links": [
-            "m2_hal_input"
+            "m2_hal_input",
+            "m2_dur_input"
         ],
         "x": 740,
         "y": 180,
