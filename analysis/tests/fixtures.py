@@ -5,10 +5,18 @@ from typing import TypedDict
 
 from analysis.config import (
     APPLIANCES,
+    APPLIANCE_COUNT,
     HISTORICAL_INTERVAL_MINUTES,
+    HISTORY_DAYS,
     LIVE_INTERVAL_MINUTES,
     MALAYSIA_TIME,
 )
+
+# The historical preload includes both midnight and the 17:30 MYT batch.
+PRELOAD_MINUTES = 17 * 60 + 30
+PRELOAD_ROWS_TODAY = (
+    PRELOAD_MINUTES // HISTORICAL_INTERVAL_MINUTES + 1
+) * APPLIANCE_COUNT
 
 
 class RawReading(TypedDict):
@@ -135,3 +143,16 @@ def make_history(
             energy = weekend_kwh
         readings.extend(make_day_readings(day, daily_energy_kwh=energy))
     return readings
+
+
+def make_default_preload(today: date) -> list[RawReading]:
+    """Build 30 full days at 8 kWh/day and 6 kWh through 17:30 today."""
+    history = make_history(today, HISTORY_DAYS)
+    today_rows = make_day_readings(today, daily_energy_kwh=6)
+    return history + today_rows[:PRELOAD_ROWS_TODAY]
+
+
+def without_batch(rows: list[RawReading], index: int) -> list[RawReading]:
+    """Omit one timestamp from a fixture of full, ordered appliance batches."""
+    timestamp = rows[index * APPLIANCE_COUNT]["timestamp"]
+    return [row for row in rows if row["timestamp"] != timestamp]

@@ -1,10 +1,10 @@
 # M3 implementation plan
 
-Updated 25 December 2026 for [main at 6982924](https://github.com/GSheng05/energy-usage-monitoring/tree/6982924926ffd94b5a1f667efb16a1a63e67f8b0).
-See [M3 confirmations](M3_CONFIRMATIONS.md) for teammate replies, pending questions and the example response.
+Updated 25 December 2026 for [main at 1055155](https://github.com/GSheng05/energy-usage-monitoring/tree/1055155eea87a3e99e97f9407459baabefe4435c).
 
-**Session 4 is complete.** Session 5 remains pending M2 agreement and shared integration. Session 2 merged in [PR #9](https://github.com/GSheng05/energy-usage-monitoring/pull/9).
-Resolve the Phase 9 questions before implementing the HTTP service.
+**Phases 9 and 9B are implemented and locally verified.** [PR #11](https://github.com/GSheng05/energy-usage-monitoring/pull/11) merged the pipeline and read-only SQLite loader.
+[PR #12](https://github.com/GSheng05/energy-usage-monitoring/pull/12) confirmed all seven M2 decisions and the [analysis API contract](M3_CONFIRMATIONS.md#3-analysis-api-contract).
+Phase 10A can proceed with M2 in isolation. Phase 10B depends on M4 and M2 wiring the shared dashboard.
 
 [PR #10](https://github.com/GSheng05/energy-usage-monitoring/pull/10) added weekend appliance schedules and recorded M3's
 answers in [M1's handoff](../simulator/M1_HANDOFF.md#weekends). The four reading
@@ -18,7 +18,7 @@ forecast. No separate weekend calculation is required.
 | 2 | 4–6 | Complete | Peak hour, one tip and 30-day forecast |
 | 3 | 7 | Complete | Pure calculation pipeline and four-field response tests |
 | 4 | 8A–8B | Complete | Read-only SQLite loader and database-to-result tests |
-| 5 | 9–10 | Pending M2 agreement and shared integration | HTTP service and end-to-end checks |
+| 5 | 9, 9B, 10A, 10B | 9 and 9B verified, 10A ready, 10B awaiting shared wiring | HTTP service, Python setup and end-to-end checks |
 | 6 | 11 | Document as work progresses | Handoff, report and demo |
 
 All paths below are relative to `analysis/` unless noted. Use Python 3.10+, standard-library
@@ -44,7 +44,7 @@ Baseline at review was 43 passing analysis tests. Keep `tests/test_energy.py` an
 
 - [x] Add `saving_tips.py` and `tests/test_saving_tips.py`. Reuse appliance totals and household energy for the same day. Return one prioritised recommendation as a string.
 - [x] Use the proposed `HIGH_USAGE_SHARE` of 0.50 for a dominant appliance. Choose a general tip below the threshold. Handle no readings and zero usage explicitly before division.
-- [x] Test the threshold, tied appliances, low usage and empty inputs. Keep real-time alerts with M2 subject to team confirmation.
+- [x] Test the threshold, tied appliances, low usage and empty inputs. M2 owns real-time alerts.
 
 ### Phase 6 — Forecast
 
@@ -75,7 +75,7 @@ Shared Node-RED and database integration remain pending.
 - [x] Accept an optional timezone-aware `live_start` and pass it to `calculate_forecast` for custom runs. Leave it unset if unknown. The four stored fields cannot resolve every ambiguous transition.
 - [x] Add `pipeline.py` and `tests/test_pipeline.py`. Call `validate_readings` once, then `get_latest_date` and `filter_by_date`. Share today's readings across cost, peak and tip. Pass the full window to the forecast.
 - [x] Return exactly `cost` (number), `peakHour` (string), `tip` (string) and `forecast` (number or null). Keep decimal arithmetic internally and convert money to JSON numbers at the response boundary.
-- [x] Check the example in [section 3](M3_CONFIRMATIONS.md#3-analysis-api-contract). Test JSON encoding, a nonempty day with insufficient history, a valid zero bill and the proposed empty result (0, `"N/A"`, a no-data tip and null). Propagate failures separately.
+- [x] Check the example in [section 3](M3_CONFIRMATIONS.md#3-analysis-api-contract). Test JSON encoding, a nonempty day with insufficient history, a valid zero bill and the confirmed empty result (0, `"N/A"`, a no-data tip and null). Propagate failures separately.
 
 #### Weekend regression checks in `tests/test_pipeline.py`
 
@@ -97,7 +97,7 @@ first live batch and midnight rollover. No database or Node-RED was used.
 ## Session 4 — Read-only SQLite integration
 
 M4 confirmed the path, schema and read-only access. Node-RED is the only production writer.
-This session can use fixtures before M2 finishes routing and M4 finishes the dashboard.
+The tests use isolated fixtures built from M4’s schema.
 
 ### Phase 8A — Loader and isolated tests
 
@@ -126,18 +126,85 @@ database and Node-RED were not used.
 
 ## Session 5 — Service and team integration
 
-### Phase 9 — HTTP service (pending M2)
+### Phase 9 — Flask service (complete)
 
-- [ ] Resolve the [seven M2 questions](M3_CONFIRMATIONS.md#2-decisions-and-open-questions). Confirm transport, URL, real-time polling interval, flow ownership, failure handling, alerts and test-data shutdown.
-- [ ] If approved, add Flask to `requirements.txt` and implement `GET http://127.0.0.1:5000/analysis` in `app.py`. Compose the loader and pipeline without duplicating calculations.
-- [ ] Use `tests/test_app.py` to verify the agreed status codes and response types. Proposed responses are 200 for success, 503 for unavailable storage and 500 for unexpected failures. Keep error bodies out of the normal dashboard formatter.
+- [x] M2 confirmed the [seven integration decisions](M3_CONFIRMATIONS.md#2-decisions-and-open-questions). M3 serves analysis on the same machine. M2 handles polling, retries, availability messages and real-time alerts.
+- [x] Add Flask to `requirements.txt`. Implement `GET http://127.0.0.1:5000/analysis` in `app.py` using `analyze_readings(load_readings())`. Keep SQLite read-only and reuse the existing calculations.
+- [x] Return HTTP 200 JSON with exactly `cost` (number), `peakHour` (string), `tip` (string) and `forecast` (number or null). For an empty table return zero cost, `"N/A"`, the existing no-data tip and a null forecast. Keep a valid zero forecast numeric.
+- [x] Map `DataLoadError` or unavailable dependencies to HTTP 503 and unexpected failures to HTTP 500. Return separate error bodies without internal paths or tracebacks. Never convert failures into a successful zero bill.
+- [x] In `tests/test_app.py`, use Flask's test client and temporary SQLite fixtures. Compare a full preload with the direct pipeline. Cover empty data, zero usage, insufficient history, unavailable storage and unexpected errors. Check status codes, JSON types and the exact success fields.
+- [x] Document installation, startup and a sample GET in `README.md`. Time a representative request with 14,755 rows against M2's five-second timeout. Check database lock waits as part of the response time.
 
-### Phase 10 — End-to-end checks with M1, M2 and M4
+Phase 9 adds nine API tests. All 130 analysis tests passed with warnings
+treated as errors, and all 42 simulator tests passed. Local HTTP checks
+used Flask 3.0.3 on Python 3.12 with 14,755 actual simulator readings
+(seed 0, 25 December 2026 at 17:30 MYT) in an isolated database.
+Three successful requests took 0.495-0.737 s. SQLite now uses a two-second
+lock wait; a locked database returned HTTP 503 in 3.203 s and a recovered
+request returned HTTP 200 in 0.545 s. All observed requests were within
+M2's five-second timeout. Shared Node-RED integration remains pending.
 
-- [ ] **M1 and M2** verify the merged simulator sender against the merged intake flow. It selects `POST /readings?mode=historical` for preload and `POST /readings?mode=live` for live readings. Test a full historical day, the transition and a retry without loss or duplication.
-- [ ] **M2 and M4** must keep one active intake handler, disable fake readings, connect validated batches to SQLite and use an isolated demo database. Verify 14,400 full-day rows plus 355 current-day rows at 17:30 MYT (14,755 total). Expect 14,760 after the first live batch. Replay a batch and confirm the count stays unchanged. An HTTP success alone does not prove persistence.
-- [ ] **M2** connects polling (proposed every 10 real seconds) to `Analysis in` and passes failures to the dashboard. **M4** extends `Split analysis` and adds the Estimated 30-day cost (RM) widget.
-- [ ] **M3** compares all four dashboard fields with the Python results for both weekday and weekend runs. Check costs against SQLite totals. Test insufficient history, a valid RM 0.00 bill, service shutdown and recovery. Missing peak or forecast should show `N/A`. A failed service should show `Unavailable` and recover on the next successful poll.
+### Phase 9B - Python environment standardisation
+
+- [x] Standardise a repository-root `.venv/` for Python 3.10+ and verify its
+  interpreter uses isolated site-packages. Create a separate environment
+  per checkout using an existing Python installation.
+- [x] Confirm the existing root `.gitignore` excludes `.venv/`. Keep
+  `analysis/requirements.txt` as the shared Flask dependency specification.
+  No new dependencies or setup scripts are needed.
+- [x] Document standard installation, VS Code interpreter selection,
+  simulator and Flask startup, and test commands in the root README,
+  analysis README and handoff.
+- [x] Verify Flask startup, the four-field HTTP 200 response against a
+  copy of existing SQLite data, read-only database access, and dependency
+  consistency in the isolated environment.
+- [x] Run all 130 analysis tests and 42 simulator tests in the same
+  environment. Both suites passed.
+
+Verification used a newly created, isolated Python 3.12.7 environment in
+a writable staging checkout, with Flask 3.0.3 and its dependencies from
+the existing local package cache because package-index access was
+unavailable. The requirements check and `pip check` passed. The actual
+`python -m analysis.app` entry point started and a local HTTP GET returned
+the same result as the direct pipeline. Fresh online installation remains
+to be checked on a normal network connection.
+
+Each member should create the environment in their own checkout using the
+[root setup instructions](../README.md#python-setup-once-per-checkout).
+Do not distribute the test environment or commit it. No analysis logic,
+simulator code, database schema or API contract changed.
+
+### Phase 10A - Standalone M2 and M3 polling test (ready)
+
+- [x] M2 delivered seven staging flows through PRs #7, #13 and
+  [#14](https://github.com/GSheng05/energy-usage-monitoring/pull/14),
+  including [analysis polling](../node-red/m2/analysis_polling.json).
+- [x] M3 verified that M2's response validator accepts populated and empty
+  Flask results and reports a missing database as unavailable.
+- [ ] **M2 and M3** run the polling tab in an isolated Node-RED runtime
+  against the real Flask service on the same computer. Use a test database
+  and inspect both outputs without editing the shared `flows.json`.
+- [ ] Check startup and 10-second polling, the five-second timeout and
+  overlap protection. Compare each successful four-field result with
+  `GET /analysis` using unchanged readings. Verify separate availability
+  status, no data output on failure and recovery after restarting Flask.
+
+### Phase 10B - Shared integration with M1, M2 and M4
+
+- [x] [M4 confirmed all ten integration decisions](https://github.com/GSheng05/energy-usage-monitoring/blob/m4-handoff-reply/node-red/M2_CONFIRMATIONS.md#8-m4-confirmation-checklist-doris)
+  on `m4-handoff-reply`. The reply awaits merge into `main`.
+- [ ] **M4** edits `node-red/flows.json` first, prepares SQLite and dashboard
+  connections, uploads the changes and notifies M2. Follow the
+  [agreed integration order](handoff.md#agreed-integration-order).
+- [ ] **M2** pulls M4's changes after the handover, imports the seven tabs
+  and connects the links. Retire M4's old intake in the same edit, leave
+  one `POST /readings` handler, disable `Every 2 s` and `Sample analysis`,
+  and use an isolated demo database.
+- [ ] **M1, M2 and M4** check `?mode=historical` sends data to storage only and `?mode=live` sends data to storage and live processing. Verify SQLite counts after preload (14,400 + 355 = 14,755), the first live batch (14,760) and replay (still 14,760). HTTP acceptance alone does not verify persistence.
+- [ ] **M2 and M3** confirm the deployed poller forwards only validated HTTP 200 results through `M2 Analysis out` to M4's `Analysis in`. Verify `{"available": true}` arrives separately through `M2 Analysis status out`.
+- [ ] **M2 and M4** test HTTP 503, HTTP 500, timeouts, connection failures and malformed responses. Send `{"available": false}` to M4's status input, keep errors out of `Split analysis`, display `Unavailable` and keep live monitoring and alerts running. Retry on the next scheduled poll and restore values on success.
+- [ ] **M4** extend `Split analysis` to four outputs and add the Estimated 30-day cost (RM) widget. Show missing peak or forecast as `N/A` and valid zero amounts as `RM 0.00`.
+- [ ] **M3** compare all four dashboard fields with Flask and the direct pipeline for weekday, weekend and midnight runs. Check costs against SQLite totals, insufficient history, valid zero usage and recovery after stopping and restarting Flask.
 
 ## Session 6 — Handoff
 
@@ -152,8 +219,8 @@ database and Node-RED were not used.
 Run from the repository root after each phase.
 
 ```powershell
-python -B -m unittest discover -s analysis/tests -v
-python -B -m unittest discover -s simulator/tests -t simulator
+.\.venv\Scripts\python.exe -B -m unittest discover -s analysis/tests -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s simulator/tests -t simulator
 ```
 
 The second command runs the simulator suite, including weekend schedules.

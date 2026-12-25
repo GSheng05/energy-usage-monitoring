@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Callable, Hashable, Iterable, Mapping
 from datetime import date, datetime, timezone
 from decimal import Decimal
-from functools import reduce
+from functools import lru_cache, reduce
 from operator import add, attrgetter
 from typing import NamedTuple, TypeAlias, TypeVar
 
@@ -42,7 +42,13 @@ def to_malaysia_time(timestamp: object) -> datetime:
     """Parse a simulator timestamp ending in Z or +00:00 into Malaysia time."""
     if not isinstance(timestamp, str):
         raise ValueError(f"invalid UTC timestamp: {timestamp!r}")
+    return _parse_utc_timestamp(timestamp)
 
+
+# SQLite orders the five appliance readings for each timestamp together.
+@lru_cache(maxsize=1)
+def _parse_utc_timestamp(timestamp: str) -> datetime:
+    """Reuse the last immutable MYT value across consecutive readings."""
     # %f rejects excess precision instead of silently merging distinct keys.
     pattern = "%Y-%m-%dT%H:%M:%S" + (".%f" if "." in timestamp else "") + "%z"
     try:

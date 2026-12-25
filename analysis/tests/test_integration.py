@@ -3,16 +3,19 @@
 import unittest
 from datetime import date, datetime, timedelta
 
-from analysis.config import APPLIANCE_COUNT, HISTORY_DAYS, MALAYSIA_TIME
+from analysis.config import HISTORY_DAYS, MALAYSIA_TIME
 from analysis.data_loader import DataLoadError, load_readings
 from analysis.pipeline import AnalysisResult, analyze_readings
 from analysis.tests.database_fixtures import ReadingsDatabaseTestCase
 from analysis.tests.fixtures import (
+    PRELOAD_MINUTES,
     RawReading,
     make_batch,
     make_day_readings,
+    make_default_preload,
     make_history,
     make_reading,
+    without_batch,
 )
 
 
@@ -35,11 +38,8 @@ class DatabaseAnalysisTests(ReadingsDatabaseTestCase):
         return result
 
     def test_complete_preload_and_first_live_batch(self) -> None:
-        today = date(2026, 12, 25)
         start = datetime(2026, 12, 25, 17, 30, tzinfo=MALAYSIA_TIME)
-        history = make_history(today, HISTORY_DAYS)
-        partial_day = make_day_readings(today, daily_energy_kwh=6)[:355]
-        initial = history + partial_day
+        initial = make_default_preload(start.date())
         self.insert_readings(initial)
 
         result = self.assert_matches_direct_analysis(
@@ -74,10 +74,9 @@ class DatabaseAnalysisTests(ReadingsDatabaseTestCase):
 
     def test_missing_whole_batch_excludes_historical_day(self) -> None:
         history = make_history(date(2026, 12, 25), 7)
-        missing_timestamp = history[APPLIANCE_COUNT]["timestamp"]
-        readings = [
-            row for row in history if row["timestamp"] != missing_timestamp
-        ] + [make_reading(timestamp="2026-12-25T12:00:00Z")]
+        readings = without_batch(history, 1) + [
+            make_reading(timestamp="2026-12-25T12:00:00Z")
+        ]
         self.insert_readings(readings)
 
         result = self.assert_matches_direct_analysis(readings)
@@ -88,7 +87,7 @@ class DatabaseAnalysisTests(ReadingsDatabaseTestCase):
         start = datetime(2026, 12, 25, 17, 30, tzinfo=MALAYSIA_TIME)
         history = make_history(friday, 6)
         friday_readings = make_day_readings(
-            friday, transition_minutes=17 * 60 + 30, daily_energy_kwh=10
+            friday, transition_minutes=PRELOAD_MINUTES, daily_energy_kwh=10
         )
         self.insert_readings(history + friday_readings)
 

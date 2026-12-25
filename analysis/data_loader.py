@@ -19,7 +19,10 @@ class DataLoadError(RuntimeError):
 
 def _connect_read_only(path: Path) -> sqlite3.Connection:
     """Open an existing database without allowing creation or writes."""
-    connection = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
+    # Leave time to return an HTTP 503 before M2's five-second timeout.
+    connection = sqlite3.connect(
+        f"{path.as_uri()}?mode=ro", uri=True, timeout=2.0
+    )
     connection.row_factory = sqlite3.Row
     return connection
 
