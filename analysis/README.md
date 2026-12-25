@@ -173,6 +173,109 @@ start = datetime(2026, 12, 25, 0, 4, tzinfo=MALAYSIA_TIME)
 forecast = calculate_forecast(readings, live_start=start)
 ```
 
+## Session 3 - Combined analysis result
+
+| File | Responsibility |
+| --- | --- |
+| `pipeline.py` | Validate once and compose the existing calculations into one dashboard result |
+| `tests/test_pipeline.py` | Response contract, error handling, tariff and weekday/weekend regression tests |
+
+### Usage
+
+Use the raw dictionaries from the Session 1 example. The pipeline performs
+validation internally and needs no database or HTTP service.
+
+```python
+import json
+from analysis.pipeline import analyze_readings
+
+result = analyze_readings(raw_readings)
+print(json.dumps(result))
+```
+
+The response for that example is JSON-compatible.
+
+```json
+{
+  "cost": 0.05,
+  "peakHour": "20:00",
+  "tip": "Your air conditioner accounts for 100.0% of today's energy usage. Consider reducing its operating time.",
+  "forecast": null
+}
+```
+
+- Cost, peak hour and tip all use the latest simulated MYT date. The forecast
+  uses the complete historical days from the full reading window, with equal
+  weight for weekdays and weekends.
+- Change the demonstration tariff in `config.py` and restart Python, or
+  pass `tariff=Decimal("0.75")` (from `decimal`) to `analyze_readings` for
+  one call. Both monetary fields use the same rate.
+- Pass `live_start=start` with the matching timezone-aware start when known,
+  as in Session 2. Leave this argument unset when the start is unavailable.
+- Monetary calculations retain decimal arithmetic until conversion to JSON
+  numbers. A zero bill or zero forecast is a valid number. Insufficient
+  complete history returns `None` (`null` in JSON).
+- Empty input returns zero cost, `N/A` peak hour, the no-data tip and a null
+  forecast. Invalid readings and settings raise errors instead of returning
+  an apparently successful zero bill.
+
+## Session 4 - Read-only SQLite integration
+
+| File | Responsibility |
+| --- | --- |
+| `config.py` | Repository-relative default database path |
+| `data_loader.py` | Read the required analysis window from SQLite |
+| `tests/database_fixtures.py` | Reusable temporary databases built from M4's schema |
+| `tests/test_data_loader.py` | Read-only access, date boundaries, snapshots and failure handling |
+| `tests/test_integration.py` | Database-to-result checks using the combined pipeline |
+
+### Usage
+
+Once Node-RED has created and populated the shared database, run this from
+the repository root. The loader and pipeline remain separate functions.
+
+```python
+import json
+from analysis.data_loader import load_readings
+from analysis.pipeline import analyze_readings
+
+result = analyze_readings(load_readings())
+print(json.dumps(result))
+```
+
+The default `DATABASE_PATH` in `config.py` points to `node-red/readings.db`,
+independent of the launch directory. Pass an explicit path for a different
+database; relative overrides are resolved against the current directory.
+For example, `load_readings("database/test.db")` reads an existing test file.
+Pass optional tariff and `live_start` settings to `analyze_readings` as before.
+
+### Database rules
+
+- Node-RED is the only production writer. M3 opens the existing database
+  through a SQLite file URI with `mode=ro`. It never creates the database,
+  changes the schema or deletes readings.
+- A single read transaction determines the latest simulated date in MYT
+  and loads that day plus the preceding 30 calendar days. The SQL query
+  uses UTC boundaries, including the lower boundary and excluding the next
+  day's midnight. Stored timestamps must follow the shared ISO 8601 UTC
+  format; fractional seconds at a day boundary are preserved.
+- The loader selects the four agreed columns and returns raw dictionaries.
+  Validation, cost, peak hour, tips and forecast remain in the pure pipeline.
+- An empty existing `readings` table returns an empty list, producing the
+  documented empty result. Missing files, unreadable databases, missing
+  tables and incompatible columns raise `DataLoadError` with file context.
+  Do not substitute empty readings on failure. Invalid reading data still
+  raises a validation error in the pipeline.
+- The database connection closes after each request, including failures.
+  Integration tests use only temporary databases created from
+  `database/schema.sql`, so Node-RED need not be running to execute them.
+
+Run the Session 4 tests alone from the repository root.
+
+```powershell
+python -B -m unittest analysis.tests.test_data_loader analysis.tests.test_integration -v
+```
+
 ## Run tests
 
 Run the full analysis suite from the repository root.
@@ -181,5 +284,5 @@ Run the full analysis suite from the repository root.
 python -B -m unittest discover -s analysis/tests -v
 ```
 
-The combined pipeline, SQLite loader and Node-RED/HTTP integration remain planned
-for later sessions. See [M3_IMPLEMENTATION_PLAN.md](M3_IMPLEMENTATION_PLAN.md).
+The Node-RED/HTTP integration remains planned for later sessions. See
+[M3_IMPLEMENTATION_PLAN.md](M3_IMPLEMENTATION_PLAN.md).

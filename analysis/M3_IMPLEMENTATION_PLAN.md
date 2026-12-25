@@ -1,17 +1,23 @@
 # M3 implementation plan
 
-Updated 25 December 2026 for [main at f3d45c7](https://github.com/GSheng05/energy-usage-monitoring/tree/f3d45c7316cab4a959e0df288df6066d157ac515).
+Updated 25 December 2026 for [main at 6982924](https://github.com/GSheng05/energy-usage-monitoring/tree/6982924926ffd94b5a1f667efb16a1a63e67f8b0).
 See [M3 confirmations](M3_CONFIRMATIONS.md) for teammate replies, pending questions and the example response.
 
-**Start with Phase 7.** Session 2 is implemented and its tests pass.
-Phase 8A can also start immediately using a temporary database.
+**Session 4 is complete.** Session 5 remains pending M2 agreement and shared integration. Session 2 merged in [PR #9](https://github.com/GSheng05/energy-usage-monitoring/pull/9).
+Resolve the Phase 9 questions before implementing the HTTP service.
+
+[PR #10](https://github.com/GSheng05/energy-usage-monitoring/pull/10) added weekend appliance schedules and recorded M3's
+answers in [M1's handoff](../simulator/M1_HANDOFF.md#weekends). The four reading
+fields, five appliances and sampling intervals are unchanged. Apply the same
+flat demo rate on all days and give each complete day equal weight in the
+forecast. No separate weekend calculation is required.
 
 | Session | Phases | Status | Deliverable |
 | --- | --- | --- | --- |
 | 1 | 1–3 | Complete | Validated readings, energy and cost |
-| 2 | 4–6 | Ready | Peak hour, one tip and 30-day forecast |
-| 3 | 7 | After 4–6 | Pure calculation pipeline and four-field response tests |
-| 4 | 8A–8B | Newly available after M4 confirmation | Read-only SQLite loader and database-to-result tests |
+| 2 | 4–6 | Complete | Peak hour, one tip and 30-day forecast |
+| 3 | 7 | Complete | Pure calculation pipeline and four-field response tests |
+| 4 | 8A–8B | Complete | Read-only SQLite loader and database-to-result tests |
 | 5 | 9–10 | Pending M2 agreement and shared integration | HTTP service and end-to-end checks |
 | 6 | 11 | Document as work progresses | Handoff, report and demo |
 
@@ -26,7 +32,7 @@ All paths below are relative to `analysis/` unless noted. Use Python 3.10+, stan
 
 Baseline at review was 43 passing analysis tests. Keep `tests/test_energy.py` and `tests/test_cost.py` passing.
 
-## Session 2 — Remaining analysis functions
+## Session 2 — Peak hour, saving tips and forecast
 
 ### Phase 4 — Peak hour
 
@@ -53,33 +59,70 @@ Baseline at review was 43 passing analysis tests. Keep `tests/test_energy.py` an
 - [x] Update simulator commands and record answers to M1's questions 5-7 in the [M3 handoff](handoff.md).
 - [x] Test the default preload, first live batch and midnight rollover. Include the 00:00 interval in the new day's cost.
 - [x] Support a known timezone-aware `live_start` to validate custom transitions. Keep conservative inference when the exact start is unavailable.
+- [x] Check M1's merged weekend schedules in memory. Run seed 0 at 17:30 MYT
+  on 25, 26 and 27 December 2026 with 30 historical days. Check preload,
+  first live batch and midnight against independent sums of interval kWh.
 
-The M3 suite contains 85 tests. Shared Node-RED and database integration remain pending.
+All 85 analysis tests and 42 simulator tests passed at this revision.
+The Saturday preload produced RM2.95 for the current day, a 14:00 peak and
+a forecast of RM101.77. These are example results for this seed and date.
+Shared Node-RED and database integration remain pending.
 
 ## Session 3 — Combined result
 
 ### Phase 7 — Pure pipeline and dashboard contract
 
-- [ ] Add `pipeline.py` and `tests/test_pipeline.py`. Call `validate_readings` once, then `get_latest_date` and `filter_by_date`. Share today's readings across cost, peak and tip. Pass the full window to the forecast.
-- [ ] Return exactly `cost` (number), `peakHour` (string), `tip` (string) and `forecast` (number or null). Keep decimal arithmetic internally and convert money to JSON numbers at the response boundary.
-- [ ] Check the example in [section 3](M3_CONFIRMATIONS.md#3-analysis-api-contract). Test JSON encoding, a nonempty day with insufficient history, a valid zero bill and the proposed empty result (0, `"N/A"`, a no-data tip and null). Propagate failures separately.
+- [x] Accept an optional timezone-aware `live_start` and pass it to `calculate_forecast` for custom runs. Leave it unset if unknown. The four stored fields cannot resolve every ambiguous transition.
+- [x] Add `pipeline.py` and `tests/test_pipeline.py`. Call `validate_readings` once, then `get_latest_date` and `filter_by_date`. Share today's readings across cost, peak and tip. Pass the full window to the forecast.
+- [x] Return exactly `cost` (number), `peakHour` (string), `tip` (string) and `forecast` (number or null). Keep decimal arithmetic internally and convert money to JSON numbers at the response boundary.
+- [x] Check the example in [section 3](M3_CONFIRMATIONS.md#3-analysis-api-contract). Test JSON encoding, a nonempty day with insufficient history, a valid zero bill and the proposed empty result (0, `"N/A"`, a no-data tip and null). Propagate failures separately.
+
+#### Weekend regression checks in `tests/test_pipeline.py`
+
+- [x] Build a seven-day fixture with five complete 6 kWh weekdays and two complete
+  9 kWh weekend days. At RM0.50/kWh, expect RM102.86 for 30 days. Exclude the
+  current partial day. Remove one off-appliance reading from a complete weekend
+  day and expect a null forecast because only six days remain.
+- [x] Test a Saturday with the highest hourly kWh at 14:00 and a weekday with
+  a later evening peak. Assert that the peak and tip follow actual consumption.
+  Changing the current day's usage should leave the forecast unchanged.
+- [x] Override the tariff once for both cost and forecast. Peak hour and tip
+  should stay the same when only the price changes.
+
+Session 3 adds 14 pipeline tests; all 99 analysis tests pass.
+The combined result was also checked in memory with M1's simulator at
+17:30 MYT on 25, 26 and 27 December 2026 (seed 0), using the preload,
+first live batch and midnight rollover. No database or Node-RED was used.
 
 ## Session 4 — Read-only SQLite integration
 
 M4 confirmed the path, schema and read-only access. Node-RED is the only production writer.
 This session can use fixtures before M2 finishes routing and M4 finishes the dashboard.
 
-### Phase 8A — Loader and isolated tests (ready now)
+### Phase 8A — Loader and isolated tests
 
-- [ ] Add a configurable path to `config.py`. Resolve the default `node-red/readings.db` from the repository root using `pathlib`, independent of the launch directory.
-- [ ] Add `data_loader.py` using `sqlite3` with a file URI and `mode=ro`. In one read snapshot, find the latest simulated timestamp and select the four columns for its MYT day plus the preceding 30 days. Convert local day boundaries to UTC for the query. Close the connection after reading.
-- [ ] Return dictionaries compatible with `validate_readings`. Return empty input for an existing empty table. Report missing files, unreadable databases and incompatible schemas with context. Never create, migrate or clear the live database.
-- [ ] In `tests/test_data_loader.py`, populate a temporary database using [the actual schema](../database/schema.sql). Test a custom path, an alternate working directory, MYT boundaries, excluded old rows, empty and missing tables, and a missing file that stays missing. Verify writes fail on the reader connection.
+- [x] Add a configurable path to `config.py`. Resolve the default `node-red/readings.db` from the repository root using `pathlib`, independent of the launch directory.
+- [x] Add `data_loader.py` using `sqlite3` with a file URI and `mode=ro`. In one read snapshot, find the latest simulated timestamp and select the four columns for its MYT day plus the preceding 30 days. Convert local day boundaries to UTC for the query. Close the connection after reading.
+- [x] Return dictionaries compatible with `validate_readings`. Return empty input for an existing empty table. Report missing files, unreadable databases and incompatible schemas with context. Never create, migrate or clear the live database.
+- [x] In `tests/test_data_loader.py`, populate a temporary database using [the actual schema](../database/schema.sql). Test a custom path, an alternate working directory, MYT boundaries, excluded old rows, empty and missing tables, and a missing file that stays missing. Verify writes fail on the reader connection.
 
-### Phase 8B — Database-to-result tests (after 7 and 8A)
+### Phase 8B — Database-to-result tests
 
-- [ ] In `tests/test_integration.py`, run the temporary database through the loader and pipeline. Compare the four fields with the same readings supplied directly.
-- [ ] Test a complete preload, a missing appliance batch, midnight rollover and a valid zero-cost day. Verify that reading twice leaves all rows unchanged and a database failure never becomes a zero bill.
+- [x] In `tests/test_integration.py`, run the temporary database through the loader and pipeline. Compare the four fields with the same readings supplied directly.
+- [x] Test a complete preload, a missing appliance batch, midnight rollover and a valid zero-cost day. Verify that reading twice leaves all rows unchanged and a database failure never becomes a zero bill.
+- [x] Load a Friday-to-Saturday rollover in MYT. Check that 16:00 UTC starts the
+  new day, its interval counts towards Saturday's cost and the completed Friday
+  enters the forecast window. Compare with the same input passed directly to Phase 7.
+
+Session 4 adds 14 loader tests and 8 database-to-result tests. All 121
+analysis tests pass. The loader also passed a concurrent-writer snapshot
+check and preserves the actual schema and existing rows.
+An isolated SQLite run of M1's seed-0 simulator on 25 and 26 December
+2026 at 17:30 MYT matched the direct pipeline for all four fields
+at preload, first live batch and midnight. At midnight the database
+still held 15,730 rows, while the loader returned 15,250 after the
+oldest historical day moved outside the window. The production
+database and Node-RED were not used.
 
 ## Session 5 — Service and team integration
 
@@ -94,7 +137,7 @@ This session can use fixtures before M2 finishes routing and M4 finishes the das
 - [ ] **M1 and M2** verify the merged simulator sender against the merged intake flow. It selects `POST /readings?mode=historical` for preload and `POST /readings?mode=live` for live readings. Test a full historical day, the transition and a retry without loss or duplication.
 - [ ] **M2 and M4** must keep one active intake handler, disable fake readings, connect validated batches to SQLite and use an isolated demo database. Verify 14,400 full-day rows plus 355 current-day rows at 17:30 MYT (14,755 total). Expect 14,760 after the first live batch. Replay a batch and confirm the count stays unchanged. An HTTP success alone does not prove persistence.
 - [ ] **M2** connects polling (proposed every 10 real seconds) to `Analysis in` and passes failures to the dashboard. **M4** extends `Split analysis` and adds the Estimated 30-day cost (RM) widget.
-- [ ] **M3** compares the dashboard with known SQLite totals. Test insufficient history, a valid RM 0.00 bill, service shutdown and recovery. Missing peak or forecast should show `N/A`. A failed service should show `Unavailable` and recover on the next successful poll.
+- [ ] **M3** compares all four dashboard fields with the Python results for both weekday and weekend runs. Check costs against SQLite totals. Test insufficient history, a valid RM 0.00 bill, service shutdown and recovery. Missing peak or forecast should show `N/A`. A failed service should show `Unavailable` and recover on the next successful poll.
 
 ## Session 6 — Handoff
 
@@ -110,7 +153,7 @@ Run from the repository root after each phase.
 
 ```powershell
 python -B -m unittest discover -s analysis/tests -v
+python -B -m unittest discover -s simulator/tests -t simulator
 ```
 
-The Phase 4 tests cover previous-day exclusion and earliest-hour tie selection.
-Retain those tests when implementing the combined pipeline in Phase 7.
+The second command runs the simulator suite, including weekend schedules.
