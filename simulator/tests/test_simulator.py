@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timedelta
 
 from appliances import (
-    MALAYSIA_TIME, AirConditioner, Appliance, Fridge, Kettle, ScheduledAppliance, Session,
+    MALAYSIA_TIME, AirConditioner, Appliance, Fridge, Kettle, Lights, ScheduledAppliance, Session,
     WashingMachine,
 )
 from household import Household, default_household
@@ -65,6 +65,33 @@ class ApplianceTests(unittest.TestCase):
         used = [total_energy(WashingMachine(), at(0, day=d), 23, 1) > 0 for d in range(1, 10)]
         self.assertEqual(used[:3].count(True), 1)
         self.assertEqual(used[:3] * 3, used)
+
+
+class WeekendTests(unittest.TestCase):
+    """25 December 2026 is a Friday, 26 a Saturday, 27 a Sunday and 28 a Monday."""
+
+    def test_aircon_also_runs_on_weekend_afternoons(self):
+        afternoon = [AirConditioner().power_at(at(15, day=day)) for day in (25, 26, 27, 28)]
+        self.assertEqual([watts > 0 for watts in afternoon], [False, True, True, False])
+
+    def test_aircon_runs_every_night(self):
+        for day in (25, 26, 27, 28):
+            self.assertGreater(AirConditioner().power_at(at(23, day=day)), 0)
+
+    def test_lights_stay_on_later_on_weekends(self):
+        # Weekday lights are off by 23:30, and weekend lights stay on until at least 23:30.
+        late = [Lights().power_at(at(23, 30, day=day)) + Lights().power_at(at(23, 29, day=day))
+                for day in (25, 26, 27, 28)]
+        self.assertEqual([watts > 0 for watts in late], [False, True, True, False])
+
+    def test_first_kettle_is_later_on_weekends(self):
+        def first_use(day):
+            kettle = Kettle()
+            return next(m for m in range(1440) if kettle.power_at(at(m // 60, m % 60, day=day)))
+        for day in (25, 28):
+            self.assertLess(first_use(day), 8 * 60)
+        for day in (26, 27):
+            self.assertGreater(first_use(day), 8 * 60)
 
 
 class HouseholdTests(unittest.TestCase):

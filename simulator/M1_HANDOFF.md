@@ -1,6 +1,6 @@
 # M1 handoff: appliance simulator
 
-Prepared by M1, 25 December 2026, for M2, M3 and M4.
+Prepared by M1, 25 December 2026, for M2, M3 and M4. Updated the same day with M3's answers.
 
 **Status:** finished and tested with the M4 flow and the M2 ingestion flow, each on its own. The two
 flows have not been tested together.
@@ -35,6 +35,19 @@ flows have not been tested together.
 
 The washing machine runs at about 10:00 every third day, so it will not appear in an evening demo.
 
+### Weekends
+
+Saturdays and Sundays differ from weekdays, as M3 asked:
+
+| Appliance | Weekday | Weekend |
+| --- | --- | --- |
+| Aircon | About 22:00, for 4 to 6 hours | Same, plus about 14:00 for 2 to 3 hours |
+| Lights | About 18:00 to 23:00 | About 18:00 to midnight |
+| Kettle | About 07:30, 13:00 and 20:30 | About 09:00, 13:00 and 20:30 |
+
+The fridge and washing machine do not change. The weekend afternoon aircon is off again before 17:30, so
+the demo table above applies to every day.
+
 ## 2. Notes for each member
 
 ### M2: Node-RED flows
@@ -57,8 +70,9 @@ The washing machine runs at about 10:00 every third day, so it will not appear i
 - The first reading of each appliance has `energy_kwh` of 0, because there is nothing before it.
 - The past data has 30 full days, plus today up to 17:30. **Today is not a full day**, so leave it out
   of daily averages and the forecast.
-- What to expect with the default settings: 5.3 to 7.2 kWh per full day, a peak hour of 22:00 or 23:00,
-  and about 64% of energy used by the aircon.
+- What to expect with the default settings: about 5 to 7 kWh on a full weekday and 8 to 10 kWh on a full
+  weekend day. The peak hour is usually 22:00 or 23:00, and sometimes 14:00 on weekends. The aircon uses
+  about two thirds of the energy.
 - Today's peak hour can differ from this until the aircon comes on in the evening.
 
 ### M4: dashboard and database
@@ -83,13 +97,13 @@ is now.**
 | 3 | Do you need unusual usage to show alerts, such as an aircon left on all day? | Normal days only | Add an option that creates it | |
 | 4 | Is one reading every 2 simulated minutes enough for alerts? | 2 minutes | Send more often | |
 
-### M3
+### M3 (answered in the [M3 handoff](../analysis/handoff.md))
 
 | # | Question | Now | What M1 changes if you decide otherwise | Answer |
 | --- | --- | --- | --- | --- |
-| 5 | Are 30 full days enough for the forecast? | 30 days | Change the default number of days | |
-| 6 | Should weekends differ from weekdays, to give more interesting results? | Every day follows the same pattern | Add weekend usage times | |
-| 7 | Will the tariff charge more at certain hours? | Flat rate proposed | Usage times, if you want the tips to show a clear saving | |
+| 5 | Are 30 full days enough for the forecast? | 30 days | Change the default number of days | Yes, keep 30 days. No change needed. |
+| 6 | Should weekends differ from weekdays, to give more interesting results? | Weekends differ | Add weekend usage times | Yes. Done, see Weekends in section 1. |
+| 7 | Will the tariff charge more at certain hours? | Flat rate proposed | Usage times, if you want the tips to show a clear saving | No, a flat RM0.50/kWh. No change needed. |
 
 ### M4
 
