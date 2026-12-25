@@ -59,7 +59,9 @@ merged the simulator. M1 tested the M2 and M4 flows separately. The combined
 flow still needs testing. The default preload ends at 17:30 MYT, followed by
 five live readings at 17:32. The 00:00 interval counts towards the new day.
 
-See the [M3 handoff](handoff.md) for answers to M1's questions 5-7.
+[PR #10](https://github.com/GSheng05/energy-usage-monitoring/pull/10) added weekend schedules and recorded the
+[M3 handoff](handoff.md) answers to questions 5-7 in [M1's handoff](../simulator/M1_HANDOFF.md).
+The simulator keeps the same reading fields and intervals.
 
 ### M2 — Node-RED
 
@@ -131,7 +133,7 @@ The forecast widget, fourth output and unavailable state are still pending.
 | --- | --- |
 | Functional Python | Implemented in [PR #5](https://github.com/GSheng05/energy-usage-monitoring/pull/5). Keep SQLite and HTTP separate from pure functions. |
 | Billing period | Confirmed with M1 and M4. Use the latest simulated MYT day, including its midnight reading. |
-| Tariff | Configurable demo default of RM0.50/kWh in [config.py](config.py). The team has yet to settle the rate. |
+| Tariff | Configurable demo default of RM0.50/kWh in [config.py](config.py). M1 recorded this rate in the simulator handoff. |
 | Forecast | M4 agreed to the 30-day cost display. M3 proposes averaging up to 30 complete previous days with at least 7 complete days. |
 | Tips and peak ties | Propose one rule-based tip, a 50% high-usage threshold and the earliest tied hour. |
 | Tests and dependencies | Sessions 1 and 2 use the Python standard library and `unittest`. Flask remains proposed for HTTP only. |
@@ -204,15 +206,15 @@ Confirmed empty-dataset response semantics (equivalent descriptive no-data tip w
 ### M3
 
 - **Next** — Build and test the calculation pipeline and read-only loader independently of Node-RED.
-- **Team review** — Settle the demo rate, minimum complete days, peak ties and tip rules before the demo.
+- **Team review** — Review minimum complete days, peak ties and tip rules before the demo.
 
 ## 5. Decision record
 
 | Owner | Evidence | Status on 25 December 2026 |
 | --- | --- | --- |
-| M1 | [PR #3](https://github.com/GSheng05/energy-usage-monitoring/pull/3), 24 December | All five agreed. Simulator merged in PR #8. Combined flow test pending. |
+| M1 | [PR #3](https://github.com/GSheng05/energy-usage-monitoring/pull/3), 24 December | All five agreed. Simulator merged in PR #8 and weekend schedules in PR #10. Combined flow test pending. |
 | M2 | [PR #7](https://github.com/GSheng05/energy-usage-monitoring/pull/7), 25 December | All seven agreed. Intake merged; routing tested locally. Analysis polling and shared flow integration pending. |
-| M3 | [PR #5](https://github.com/GSheng05/energy-usage-monitoring/pull/5) | Session 1 merged. Session 2 implemented locally. Demo settings remain configurable proposals. |
+| M3 | [PR #5](https://github.com/GSheng05/energy-usage-monitoring/pull/5) | Sessions 1 and 2 merged. [PR #9](https://github.com/GSheng05/energy-usage-monitoring/pull/9) includes the Session 2 calculations and tests. Phase 7 is next. |
 | M4 | [PR #6](https://github.com/GSheng05/energy-usage-monitoring/pull/6), 24 December | All nine agreed. Dashboard changes pending. |
 
 After the remaining decisions, update [interfaces](../docs/interfaces.md), [handoff](../handoff.md)
