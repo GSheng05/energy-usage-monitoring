@@ -1,10 +1,17 @@
 # M3 implementation plan
 
-Updated 25 December 2026 for [main at 1055155](https://github.com/GSheng05/energy-usage-monitoring/tree/1055155eea87a3e99e97f9407459baabefe4435c).
+Updated 26 December 2026 for [main at 35c0e62](https://github.com/GSheng05/energy-usage-monitoring/tree/35c0e624d8bcca5d7e05893a60f6386041bbe219).
 
-**Phases 9, 9B and 10A are implemented and locally verified.** [PR #11](https://github.com/GSheng05/energy-usage-monitoring/pull/11) merged the pipeline and read-only SQLite loader.
+**Phases 9, 9B, 10A and 10A.1 are implemented and locally verified.** [PR #11](https://github.com/GSheng05/energy-usage-monitoring/pull/11) merged the pipeline and read-only SQLite loader.
 [PR #12](https://github.com/GSheng05/energy-usage-monitoring/pull/12) confirmed all seven M2 decisions and the [analysis API contract](M3_CONFIRMATIONS.md#3-analysis-api-contract).
-Phase 10A passed on M3's machine using M2's existing polling tab. Phase 10B depends on M4 and M2 wiring the shared dashboard.
+Phase 10A passed on M3's machine using M2's standalone polling tab.
+[PR #19](https://github.com/GSheng05/energy-usage-monitoring/pull/19) merged
+the shared Node-RED integration and feature-based identifiers.
+[PR #20](https://github.com/GSheng05/energy-usage-monitoring/pull/20)
+restored the standalone Flask test's compatibility and consolidated the
+Node-RED test documentation. The Phase 10A.1 revision retains that fix
+and derives reciprocal receiver links from the shared test harness.
+Phase 10B is ready for full-system verification.
 
 [PR #10](https://github.com/GSheng05/energy-usage-monitoring/pull/10) added weekend appliance schedules and recorded M3's
 answers in [M1's handoff](../simulator/M1_HANDOFF.md#weekends). The four reading
@@ -18,7 +25,7 @@ forecast. No separate weekend calculation is required.
 | 2 | 4–6 | Complete | Peak hour, one tip and 30-day forecast |
 | 3 | 7 | Complete | Pure calculation pipeline and four-field response tests |
 | 4 | 8A–8B | Complete | Read-only SQLite loader and database-to-result tests |
-| 5 | 9, 9B, 10A, 10B | 9, 9B and 10A verified, 10B awaiting shared wiring | HTTP service, Python setup and end-to-end checks |
+| 5 | 9, 9B, 10A, 10A.1, 10B | 9, 9B, 10A and 10A.1 verified; 10B ready for verification | HTTP service, Python setup and end-to-end checks |
 | 6 | 11 | Document as work progresses | Handoff, report and demo |
 
 All paths below are relative to `analysis/` unless noted. Use Python 3.10+, standard-library
@@ -66,7 +73,7 @@ Baseline at review was 43 passing analysis tests. Keep `tests/test_energy.py` an
 All 85 analysis tests and 42 simulator tests passed at this revision.
 The Saturday preload produced RM2.95 for the current day, a 14:00 peak and
 a forecast of RM101.77. These are example results for this seed and date.
-Shared Node-RED and database integration remain pending.
+At this stage, shared Node-RED and database integration had not yet been tested.
 
 ## Session 3 — Combined result
 
@@ -142,7 +149,7 @@ used Flask 3.0.3 on Python 3.12 with 14,755 actual simulator readings
 Three successful requests took 0.495-0.737 s. SQLite now uses a two-second
 lock wait; a locked database returned HTTP 503 in 3.203 s and a recovered
 request returned HTTP 200 in 0.545 s. All observed requests were within
-M2's five-second timeout. Shared Node-RED integration remains pending.
+M2's five-second timeout. This phase preceded shared Node-RED integration.
 
 ### Phase 9B - Python environment standardisation
 
@@ -211,22 +218,53 @@ The test used disposable data and flows, not a deployed dashboard.
 M2 can repeat it with the documented command. No production service,
 calculation or polling logic needed changing.
 
+### Phase 10A.1 - Compatibility with M2's feature-based identifiers
+
+- [x] Retain PR #20's corrected node and diagnostic event identifiers,
+  feature-based direct-check header and runtime naming. They match the
+  renamed [polling export](../node-red/flows/analysis_polling.json).
+- [x] Reuse the existing polling test harness and derive the reciprocal
+  result and status links from its receiver definitions.
+- [x] Confirm the revised isolated flow is identical to PR #20's flow,
+  with 25 unique nodes, valid wire targets and reciprocal links. Preserve
+  startup, scheduling, timeout and recovery coverage.
+- [x] Rerun the standalone real-Flask integration test and regression suites.
+- [x] Record the results in the handoff and confirm Phase 10B readiness.
+
+On 26 December 2026, against PR #20 plus the revision, all 132 analysis
+tests, 42 simulator tests, 50 M2
+polling tests and the real-Flask standalone integration test passed
+(225 tests in total). The real-service test passed in 114.838 seconds.
+The full preload produced unchanged values (RM3.00 cost, `00:00` peak,
+air-conditioner tip and RM120.00 forecast). The observed polling intervals
+were 9.992 and 10.007 seconds, full-preload direct GETs took 0.109-0.131
+seconds, and the timeout was 5.032 seconds. Overlap protection, HTTP 503,
+HTTP 500, malformed JSON, connection refusal and recovery all passed with
+the renamed events. No production flows or analysis logic needed changing.
+
 ### Phase 10B - Shared integration with M1, M2 and M4
 
-- [x] [M4 confirmed all ten integration decisions](https://github.com/GSheng05/energy-usage-monitoring/blob/m4-handoff-reply/node-red/M2_CONFIRMATIONS.md#8-m4-confirmation-checklist-doris)
-  on `m4-handoff-reply`. The reply awaits merge into `main`.
-- [ ] **M4** edits `node-red/flows.json` first, prepares SQLite and dashboard
-  connections, uploads the changes and notifies M2. Follow the
-  [agreed integration order](handoff.md#agreed-integration-order).
-- [ ] **M2** pulls M4's changes after the handover, imports the seven tabs
-  and connects the links. Retire M4's old intake in the same edit, leave
-  one `POST /readings` handler, disable `Every 2 s` and `Sample analysis`,
-  and use an isolated demo database.
+- [x] M4 confirmed all ten integration decisions in [PR #15](https://github.com/GSheng05/energy-usage-monitoring/pull/15).
+- [x] **M4** prepared the dashboard links, alerts, settings and forecast
+  widget in [PR #17](https://github.com/GSheng05/energy-usage-monitoring/pull/17).
+- [x] **M2** integrated the seven processing tabs and SQLite/dashboard
+  connections into `node-red/flows.json` in PR #19. The shared flow has
+  one `POST /readings` handler and a disabled `Every 2 s` injector.
+- [ ] **M2 and M4** ensure the manual `Sample analysis` injector is disabled
+  for joint verification and use an isolated demo database.
 - [ ] **M1, M2 and M4** check `?mode=historical` sends data to storage only and `?mode=live` sends data to storage and live processing. Verify SQLite counts after preload (14,400 + 355 = 14,755), the first live batch (14,760) and replay (still 14,760). HTTP acceptance alone does not verify persistence.
-- [ ] **M2 and M3** confirm the deployed poller forwards only validated HTTP 200 results through `M2 Analysis out` to M4's `Analysis in`. Verify `{"available": true}` arrives separately through `M2 Analysis status out`.
+- [ ] **M2 and M3** confirm the deployed poller forwards only validated HTTP 200 results through `Analysis out` to M4's `Analysis in`. Verify `{"available": true}` arrives separately through `Analysis status out` to `Analysis status in`.
 - [ ] **M2 and M4** test HTTP 503, HTTP 500, timeouts, connection failures and malformed responses. Send `{"available": false}` to M4's status input, keep errors out of `Split analysis`, display `Unavailable` and keep live monitoring and alerts running. Retry on the next scheduled poll and restore values on success.
-- [ ] **M4** extend `Split analysis` to four outputs and add the Estimated 30-day cost (RM) widget. Show missing peak or forecast as `N/A` and valid zero amounts as `RM 0.00`.
+- [x] **M4** extended `Split analysis` to four outputs and added the
+  forecast widget. Verify formatting and recovery during the joint checks.
 - [ ] **M3** compare all four dashboard fields with Flask and the direct pipeline for weekday, weekend and midnight runs. Check costs against SQLite totals, insufficient history, valid zero usage and recovery after stopping and restarting Flask.
+
+M2 reported 306 passing Node-RED tests and preload/live/replay row counts
+of 14,755/14,760/14,760 in PR #19. PR #20 documents the full 307-test
+Node-RED suite, including the real-Flask test. See the
+[Node-RED testing guide](../node-red/README.md) for the full regression
+commands. M3 still needs to verify the integrated runtime with the real
+simulator, database, Flask service and dashboard.
 
 ## Session 6 — Handoff
 
@@ -246,3 +284,11 @@ Run from the repository root after each phase.
 ```
 
 The second command runs the simulator suite, including weekend schedules.
+
+For Phase 10A.1, free port 5000, install the locked Node-RED dependencies
+if needed, and run the two polling suites from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest node-red/tests/test_flask_integration.py -v
+.\.venv\Scripts\python.exe -B -m unittest node-red/tests/test_analysis_polling.py -v
+```

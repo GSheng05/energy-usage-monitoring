@@ -23,15 +23,19 @@ hours, including weekends. Saving tips focus on reducing energy consumption.
 
 ---
 
-# M3 implementation and integration handoff (25 December 2026)
+# M3 implementation and integration handoff (26 December 2026)
 
 ## 8. Implementation status
 
-M3 has completed Phases 1-9 and 9B, including the local Flask service,
-project virtual environment setup, browser routes and code review.
-M2's analysis polling implementation was merged in PR #14 as a staging
-flow. Shared Node-RED wiring with M4 and end-to-end verification
-(Phase 10) are still pending.
+M3 has completed Phases 1-9, 9B and the original standalone integration
+(10A), including the local Flask service, project virtual environment
+setup, browser routes and code review. M2's analysis polling flow was
+merged in PR #14. M4 added the dashboard links and forecast in PR #17,
+and M2 integrated the shared Node-RED runtime in PR #19. PR #20 restored
+the standalone test's compatibility with feature-based identifiers and
+updated the regression guide. The Phase 10A.1 revision reuses the shared
+test harness for reciprocal links. Joint end-to-end verification (10B)
+remains pending.
 
 - Functional Python calculations for daily electricity cost, peak hour,
   energy-saving tips and an estimated 30-day cost forecast.
@@ -72,8 +76,11 @@ is unchanged. Analysis calculations remain in Python.
 merged in [PR #14](https://github.com/GSheng05/energy-usage-monitoring/pull/14).
 It already implements the agreed schedule, timeout, validation and
 availability handling. As recorded in [M2's handoff to M4](../node-red/M2_TO_M4.md),
-the seven staging flows were tested against a mock API. They still need
-to be integrated into the shared `node-red/flows.json` with M4.
+the seven modular flows were tested against a mock API. M2 integrated them
+with M4's dashboard and SQLite storage in
+[PR #19](https://github.com/GSheng05/energy-usage-monitoring/pull/19);
+`node-red/flows.json` is now the shared runtime and `node-red/flows/`
+contains the standalone exports for focused tests.
 
 Before testing the real service, complete section 10 on the same machine
 that runs Node-RED. Do not start a second polling flow or change the
@@ -110,17 +117,16 @@ Example successful response (HTTP 200, existing empty readings table):
 
 ### Poller behaviour (M2-08)
 
-Use the existing `M2 - Analysis Polling` tab. Its export has two Link out
-nodes named `Analysis out` (`m2_anl_analysis_out`) and
-`Analysis status out` (`m2_anl_status_out`). The M2-prefixed names below
-refer to those nodes. Connect them to M4's corresponding Link in nodes
-during the coordinated integration. Keep the HTTP Request node returning
-text so the existing validator can parse and validate the JSON.
+Use the existing `Analysis API Polling` tab. Its export has two Link out
+nodes named `Analysis out` (`analysis_out`) and
+`Analysis status out` (`analysis_status_out`), connected to M4's
+corresponding Link in nodes in the shared runtime. Keep the HTTP Request
+node returning text so the existing validator can parse and validate JSON.
 
 - On HTTP 200, validate the four fields and send the result as
-  `msg.payload` from `M2 Analysis out` to M4's `Analysis in`. Send
-  `{"available": true}` separately through `M2 Analysis status out`
-  to `M4 Analysis status in`.
+  `msg.payload` from `Analysis out` to M4's `Analysis in`. Send
+  `{"available": true}` separately through `Analysis status out`
+  to `Analysis status in`.
 - On HTTP 503, HTTP 500, timeout, connection failure or malformed
   response, send `{"available": false}` through the status link.
   Do not forward error objects to `Split analysis`.
@@ -283,7 +289,7 @@ changing the tariff or Python source code.
 | HTTP 503 | Check that Node-RED has created `node-red/readings.db` with M4's readings schema and can write to it. Review the Flask terminal for storage errors. |
 | Forecast is null | Fewer than seven complete days are available. This is a valid result. |
 
-### Run the complete system (after shared flows are integrated)
+### Run the complete system (shared flows integrated)
 
 Run all three services on the same computer using separate terminals.
 Start from the repository root in each terminal.
@@ -292,33 +298,33 @@ Start from the repository root in each terminal.
 
    ```powershell
    cd node-red
-   npm install
+   npm ci
    npm start
    ```
 
-   Open the editor at http://127.0.0.1:1880. Deploy the integrated flows
-   with one active `POST /readings` handler and the fake `Every 2 s`
-   injector disabled. Disable the old `Sample analysis` injector before
+   Open the editor at http://127.0.0.1:1880. The shared flow already contains
+   one active `POST /readings` handler and the disabled fake `Every 2 s`
+   injector. Coordinate disabling the manual `Sample analysis` injector before
    enabling real analysis results. Use a clean, isolated demo database
    agreed with M4, without mixing unrelated simulation runs.
 
-2. **Simulator (M1)** - send historical and live readings to Node-RED.
-
-   ```powershell
-   .\.venv\Scripts\python.exe simulator/main.py
-   ```
-
-3. **Analysis API (M3)** - start Flask as described above.
+2. **Analysis API (M3)** - start Flask as described above.
 
    ```powershell
    .\.venv\Scripts\python.exe -m analysis.app
    ```
 
-   Flask can also start before the simulator. It returns the current
-   database state and M2 retries if the database is not yet available.
+   Flask returns the current database state and M2 retries if the
+   database is not yet available.
+
+3. **Simulator (M1)** - send historical and live readings to Node-RED.
+
+   ```powershell
+   .\.venv\Scripts\python.exe simulator/main.py
+   ```
 
 4. **Dashboard (M4)** - open the dashboard from the Node-RED editor and
-   verify the analysis widgets once the poller and storage are connected.
+   verify the connected analysis widgets.
 
 The service resolves the database path relative to the repository,
 independently of the terminal's working directory. Each member uses
@@ -331,21 +337,20 @@ A different computer's `127.0.0.1` refers to itself.
 
 ### Agreed integration order
 
-[M4's reply in section 8](https://github.com/GSheng05/energy-usage-monitoring/blob/m4-handoff-reply/node-red/M2_CONFIRMATIONS.md#8-m4-confirmation-checklist-doris) confirms all ten decisions.
-The reply is on `m4-handoff-reply` and awaits merge into `main`.
+M4's reply confirming all ten decisions merged in
+[PR #15](https://github.com/GSheng05/energy-usage-monitoring/pull/15).
 Only one member edits `node-red/flows.json` at a time.
 
-1. **M4 edits first.** Prepare the dashboard and SQLite inputs, add the
-   forecast and availability display, then upload the changes and notify M2.
-2. **M2 takes over after M4's message.** Pull the updated file, import the
-   seven staging tabs and connect the links in the [M2 to M4 handoff](../node-red/M2_TO_M4.md).
-   Retire M4's old intake in the same edit that enables M2's handler.
+1. **M4 completed dashboard preparation** in
+   [PR #17](https://github.com/GSheng05/energy-usage-monitoring/pull/17).
+2. **M2 completed shared wiring** in PR #19, including the seven
+   processing tabs, all eight agreed interfaces and a single intake handler.
 3. **M3 verifies the results.** Compare Flask and the dashboard against
    the same stored readings, then check service failure and recovery.
 4. **All members** run the joint checks in section 12 before the demo.
 
-M2 and M3 can test the polling flow against Flask in an isolated Node-RED
-runtime while M4 works. Keep that test separate from the shared flow file.
+M2 and M3 can repeat the standalone polling test against Flask without
+editing the shared flow file. Phase 10B is available for joint verification.
 
 ### Data flow
 
@@ -399,7 +404,7 @@ flowchart LR
 - Show cost and forecast in RM to two decimal places. Display `N/A` for
   missing peak hour or a null forecast, and `RM 0.00` for valid zero
   monetary amounts. Display the supplied tip text.
-- Connect `M4 Analysis status in` to show `Unavailable` when the analysis
+- Keep `Analysis status in` connected to show `Unavailable` when the analysis
   service fails, and restore values on recovery without disrupting live
   monitoring or alerts.
 
@@ -474,14 +479,55 @@ This runs the [standalone integration test](../node-red/tests/test_flask_integra
 It manages temporary data, Node-RED and Flask itself; do not start the
 normal Flask service simultaneously. No shared `flows.json` edits or
 dashboard changes are required for this check. The results verify Phase
-10A locally; M2 and M4 still need to complete the shared wiring in 10B.
+10A locally.
+
+### Phase 10A.1 - Compatibility after PR #20
+
+PR #19 renamed the standalone exports and replaced the previous node and
+diagnostic event identifiers with feature-based names. The original
+standalone Flask test failed at `m2_anl_analysis_out`.
+[PR #20](https://github.com/GSheng05/energy-usage-monitoring/pull/20)
+fixed the identifiers, standardized the direct-check header and runtime
+name, and documented the complete 307-test Node-RED suite. The M3 revision
+retains those changes and derives reciprocal output links from the shared
+test harness, avoiding duplicated receiver IDs. The generated flow is
+identical to PR #20's 25-node flow, with all references resolved. The
+original polling schedule and all error and recovery scenarios are retained.
+
+The shared flows, production Flask endpoint, database schema and analysis
+response contract are unchanged by this compatibility fix.
+
+**Verification on 26 December 2026 (baseline PR #20)**
+
+| Suite | Passed |
+| --- | ---: |
+| Analysis and API tests | 132 |
+| Simulator tests | 42 |
+| M2 polling tests (mock API) | 50 |
+| M3 standalone real-Flask test | 1 |
+| Total | 225 |
+
+The real-service test completed in 114.838 seconds with seven successful
+polls and five failure polls. The full-preload values matched the previous
+Phase 10A fixture. Scheduled intervals were 9.992 and 10.007 seconds;
+full-preload direct GETs took 0.109-0.131 seconds. Timeout occurred after
+5.032 seconds, the overlapping trigger was skipped, and recovery occurred
+on the next scheduled poll after Flask restarted.
+
+For M2, the real-service test retains the renamed diagnostics
+(`analysis_http_error`, `analysis_invalid_response` and
+`analysis_request_error`). The earlier non-blocking HTTP Request
+configuration warning remains documented in Phase 10A. The standalone
+compatibility check uses disposable flows and data, so the joint
+dashboard verification remains a Phase 10B task.
 
 ### Phase 10B - Shared system
 
-- [ ] M4 completes the storage and dashboard changes, uploads them and
-  tells M2 the shared file is ready.
-- [ ] M2 connects the seven tabs, verifies only one `POST /readings`
-  handler is active and checks that test injectors are disabled.
+- [x] M4 prepared the storage and dashboard links in PR #17.
+- [x] M2 integrated the seven processing tabs in PR #19, with one
+  `POST /readings` handler and the disabled automatic fake-data injector.
+- [ ] M2 and M4 disable the manual `Sample analysis` injector for the
+  joint run and use an isolated demo database.
 - [ ] M1, M2 and M4 verify historical preload persistence, first live
   batch and duplicate replay counts. Historical batches must leave
   live alerts quiet.
@@ -517,6 +563,14 @@ Node-RED dependencies are installed:
 .\.venv\Scripts\python.exe -B -m unittest node-red/tests/test_analysis_polling.py -v
 ```
 
-These tests exercise isolated flows with a mock analysis API. They do
-not replace the joint verification of the real Flask service, dashboard
-and SQLite wiring.
+These tests exercise isolated flows with a mock analysis API. To repeat
+the standalone real-Flask test, free port 5000 and run:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s node-red/tests -p test_flask_integration.py -v
+```
+
+See the [Node-RED testing guide](../node-red/README.md) for the full
+307-test suite and requirements. These isolated checks do not replace
+joint verification of the real simulator, Flask service, dashboard and
+SQLite wiring.
