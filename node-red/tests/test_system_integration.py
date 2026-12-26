@@ -20,7 +20,6 @@ import contextlib
 import http.client
 import json
 import os
-import shutil
 import socket
 import sqlite3
 import subprocess
@@ -211,6 +210,9 @@ def _build_integration_observer_tab() -> list[dict[str, Any]]:
         "    analysisPeak: flow.get('analysisPeak') || [],",
         "    analysisTip: flow.get('analysisTip') || [],",
         "    analysisForecast: flow.get('analysisForecast') || [],",
+        "    analysisRaw: flow.get('analysisRaw') || [],",
+        "    analysisStatus: flow.get('analysisStatus') || [],",
+        "    analysisDiagnostics: flow.get('analysisDiagnostics') || [],",
         "    cfgInUse: flow.get('cfgInUse') || [],",
         "    cfgStatus: flow.get('cfgStatus') || [],",
         "    startupInUse: flow.get('startupInUse') || [],",
@@ -227,6 +229,7 @@ def _build_integration_observer_tab() -> list[dict[str, Any]]:
         "for (const k of [",
         "    'gauge','chart','alertHousehold','alertAircon','alertLights',",
         "    'analysisCost','analysisPeak','analysisTip','analysisForecast',",
+        "    'analysisRaw','analysisStatus','analysisDiagnostics',",
         "    'cfgInUse','cfgStatus','kwhText','simTimeText'",
         "]) { flow.set(k, []); }",
         "msg.statusCode = 200;",
@@ -262,6 +265,9 @@ def _build_integration_observer_tab() -> list[dict[str, Any]]:
         {"id": "sys_obs_anl_peak", "type": "function", "z": tab_id, "name": "Obs peak", "func": _cap("analysisPeak"), "outputs": 1, "noerr": 0, "libs": [], "x": 440, "y": 100, "wires": [[]]},
         {"id": "sys_obs_anl_tip", "type": "function", "z": tab_id, "name": "Obs tip", "func": _cap("analysisTip"), "outputs": 1, "noerr": 0, "libs": [], "x": 440, "y": 140, "wires": [[]]},
         {"id": "sys_obs_anl_fc", "type": "function", "z": tab_id, "name": "Obs forecast", "func": _cap("analysisForecast"), "outputs": 1, "noerr": 0, "libs": [], "x": 440, "y": 180, "wires": [[]]},
+        {"id": "sys_obs_anl_raw", "type": "function", "z": tab_id, "name": "Obs analysis raw", "func": _cap("analysisRaw"), "outputs": 1, "noerr": 0, "libs": [], "x": 920, "y": 140, "wires": [[]]},
+        {"id": "sys_obs_anl_status", "type": "function", "z": tab_id, "name": "Obs analysis status", "func": _cap("analysisStatus"), "outputs": 1, "noerr": 0, "libs": [], "x": 920, "y": 180, "wires": [[]]},
+        {"id": "sys_obs_anl_diag", "type": "function", "z": tab_id, "name": "Obs analysis diag", "func": _cap("analysisDiagnostics"), "outputs": 1, "noerr": 0, "libs": [], "x": 920, "y": 220, "wires": [[]]},
         {"id": "sys_obs_cfg_inuse", "type": "function", "z": tab_id, "name": "Obs cfg in use", "func": startup_cfg_cap, "outputs": 1, "noerr": 0, "libs": [], "x": 440, "y": 220, "wires": [[]]},
         {"id": "sys_obs_cfg_status", "type": "function", "z": tab_id, "name": "Obs cfg status", "func": startup_status_cap, "outputs": 1, "noerr": 0, "libs": [], "x": 440, "y": 260, "wires": [[]]},
         {"id": "sys_obs_kwh", "type": "function", "z": tab_id, "name": "Obs kWh", "func": _cap("kwhText"), "outputs": 1, "noerr": 0, "libs": [], "x": 680, "y": 60, "wires": [[]]},
@@ -280,69 +286,82 @@ def _build_integration_observer_tab() -> list[dict[str, Any]]:
     ]
 
 
-class SystemIntegrationTests(unittest.TestCase):
-    """End-to-end integration tests (I01-I35) on the actual integrated node-red/flows.json."""
+def _build_runtime_flows(
+    db_path: Path, analysis_url: str, *, scheduled: bool = False
+) -> list[dict[str, Any]]:
+    """Create an isolated copy of the production flow with test-only observers."""
+    flows = json.loads(SHARED_FLOWS_PATH.read_text(encoding="utf-8"))
+    by_id = {node["id"]: node for node in flows}
+    database = by_id["7f9c240bb121e2a6"]
+    if database["type"] != "sqlitedb":
+        raise ValueError("Expected SQLite configuration node")
+    database["db"] = str(db_path)
+
+    prepare = by_id["analysis_prepare"]
+    endpoint = "http://127.0.0.1:5000/analysis"
+    if endpoint not in prepare["func"]:
+        raise ValueError("Shared analysis endpoint changed")
+    prepare["func"] = prepare["func"].replace(endpoint, analysis_url)
+
+    if not scheduled:
+        # Mock scenarios drive polls and kWh queries through test endpoints.
+        for node_id in ("analysis_poll_inject", "m4i4"):
+            by_id[node_id].update(once=False, repeat="")
+
+    # Prevent manual sample injection from overwriting the real result.
+    by_id["m4i8"]["d"] = True
+
+    taps = {
+        "5d02b22744214542": ("sys_obs_anl_raw",),
+        "m4n3": ("sys_obs_anl_status",),
+        "m4f9": ("sys_obs_gauge", "sys_obs_chart"),
+        "m4f11": ("sys_obs_alert_h", "sys_obs_alert_a", "sys_obs_alert_l"),
+        "m4f6": ("sys_obs_anl_cost", "sys_obs_anl_peak", "sys_obs_anl_tip", "sys_obs_anl_fc"),
+        "m4f12": ("sys_obs_cfg_inuse", "sys_obs_cfg_status"),
+        "m4f5": ("sys_obs_kwh", "sys_obs_simtime"),
+    }
+    for node_id, observers in taps.items():
+        for index, observer in enumerate(observers):
+            by_id[node_id]["wires"][index].append(observer)
+
+    for node_id in ("analysis_handle_response", "analysis_handle_error"):
+        diagnostic_wire = next(
+            targets for targets in by_id[node_id]["wires"]
+            if "analysis_diag_debug" in targets
+        )
+        diagnostic_wire.append("sys_obs_anl_diag")
+
+    return flows + _build_integration_observer_tab()
+
+
+class SharedSystemTestCase(unittest.TestCase):
+    """Reusable isolated shared-flow runtime and dashboard observers."""
 
     temp_dir: Path
     db_path: Path
     port: int
     process: subprocess.Popen[str]
     log_path: Path
-    mock_analysis: _LocalMockAnalysisServer
 
     @classmethod
-    def setUpClass(cls) -> None:
+    def _prepare_runtime(cls) -> None:
         if not SHARED_FLOWS_PATH.is_file():
             raise FileNotFoundError(f"Shared flows.json not found: {SHARED_FLOWS_PATH}")
         if not NODE_RED_ENTRY.is_file():
             raise FileNotFoundError(f"Node-RED entry not found: {NODE_RED_ENTRY}")
 
-        cls.mock_analysis = _LocalMockAnalysisServer()
-        cls.mock_analysis.start()
-
-        cls.temp_dir = Path(tempfile.mkdtemp(prefix="system-integration-test-"))
+        directory = tempfile.TemporaryDirectory(prefix="system-integration-test-")
+        cls.addClassCleanup(directory.cleanup)
+        cls.temp_dir = Path(directory.name)
         cls.db_path = cls.temp_dir / "readings.db"
         cls.port = _find_free_port()
         cls.log_path = cls.temp_dir / "nodered.log"
 
-        # Load the actual integrated shared flows.json and patch ONLY test isolation points in temp copy.
-        flows = json.loads(SHARED_FLOWS_PATH.read_text(encoding="utf-8"))
-        mock_url = f"http://127.0.0.1:{cls.mock_analysis.port}/analysis"
+    @classmethod
+    def _start_runtime(cls, analysis_url: str, *, scheduled: bool = False) -> None:
+        """Start the real shared flow against a supplied local analysis service."""
 
-        for node in flows:
-            nid = node.get("id")
-            if nid == "7f9c240bb121e2a6" and node.get("type") == "sqlitedb":
-                node["db"] = str(cls.db_path)
-            elif nid == "analysis_prepare" and isinstance(node.get("func"), str):
-                node["func"] = node["func"].replace("http://127.0.0.1:5000/analysis", mock_url)
-            elif nid == "analysis_poll_inject":
-                # Drive analysis polls deterministically during tests (I01-I06 check unmodified file).
-                node["once"] = False
-                node["repeat"] = ""
-            elif nid == "m4i4":
-                # Keep kWh query manual via /__sys/kwh so background SQLite polls do not race test resets.
-                node["once"] = False
-                node["repeat"] = ""
-            elif nid == "m4f9":
-                node["wires"][0] = list(node["wires"][0]) + ["sys_obs_gauge"]
-                node["wires"][1] = list(node["wires"][1]) + ["sys_obs_chart"]
-            elif nid == "m4f11":
-                node["wires"][0] = list(node["wires"][0]) + ["sys_obs_alert_h"]
-                node["wires"][1] = list(node["wires"][1]) + ["sys_obs_alert_a"]
-                node["wires"][2] = list(node["wires"][2]) + ["sys_obs_alert_l"]
-            elif nid == "m4f6":
-                node["wires"][0] = list(node["wires"][0]) + ["sys_obs_anl_cost"]
-                node["wires"][1] = list(node["wires"][1]) + ["sys_obs_anl_peak"]
-                node["wires"][2] = list(node["wires"][2]) + ["sys_obs_anl_tip"]
-                node["wires"][3] = list(node["wires"][3]) + ["sys_obs_anl_fc"]
-            elif nid == "m4f12":
-                node["wires"][0] = list(node["wires"][0]) + ["sys_obs_cfg_inuse"]
-                node["wires"][1] = list(node["wires"][1]) + ["sys_obs_cfg_status"]
-            elif nid == "m4f5":
-                node["wires"][0] = list(node["wires"][0]) + ["sys_obs_kwh"]
-                node["wires"][1] = list(node["wires"][1]) + ["sys_obs_simtime"]
-
-        combined = flows + _build_integration_observer_tab()
+        combined = _build_runtime_flows(cls.db_path, analysis_url, scheduled=scheduled)
         flows_file = cls.temp_dir / "flows.json"
         flows_file.write_text(json.dumps(combined, indent=2), encoding="utf-8")
 
@@ -359,6 +378,7 @@ class SystemIntegrationTests(unittest.TestCase):
         (cls.temp_dir / "settings.js").write_text(settings_js, encoding="utf-8")
 
         cls._log_handle = cls.log_path.open("w", encoding="utf-8")
+        cls.addClassCleanup(cls._stop_runtime)
         env = os.environ.copy()
         env["NODE_RED_ENABLE_PROJECTS"] = "false"
 
@@ -374,7 +394,7 @@ class SystemIntegrationTests(unittest.TestCase):
         cls._wait_startup_init(timeout_s=5.0)
 
     @classmethod
-    def tearDownClass(cls) -> None:
+    def _stop_runtime(cls) -> None:
         if getattr(cls, "process", None) is not None and cls.process.poll() is None:
             cls.process.terminate()
             try:
@@ -384,10 +404,6 @@ class SystemIntegrationTests(unittest.TestCase):
                 cls.process.wait(timeout=5)
         if getattr(cls, "_log_handle", None) is not None:
             cls._log_handle.close()
-        if getattr(cls, "mock_analysis", None) is not None:
-            cls.mock_analysis.stop()
-        if getattr(cls, "temp_dir", None) is not None and cls.temp_dir.exists():
-            shutil.rmtree(cls.temp_dir, ignore_errors=True)
 
     @classmethod
     def _http(
@@ -444,37 +460,7 @@ class SystemIntegrationTests(unittest.TestCase):
                 return
             time.sleep(0.05)
 
-    def setUp(self) -> None:
-        self.mock_analysis.start()
-        self.mock_analysis.reset()
-
-        # Clear SQLite readings table cleanly (preserving table & schema created by m4i1).
-        if self.db_path.is_file():
-            with contextlib.closing(sqlite3.connect(self.db_path)) as conn:
-                conn.execute("DELETE FROM readings")
-                conn.commit()
-
-        # Reset alert & polling runtime contexts via Admin API.
-        for ctx in (
-            "/context/node/household_alert_evaluate/householdAlertState",
-            "/context/node/duration_evaluate/prolongedUsageState",
-            "/context/flow/tab_analysis_polling/analysisPollState",
-        ):
-            status, _ = self._http("DELETE", ctx)
-            self.assertIn(status, (200, 204, 404))
-
-        # Restore default alertConfig via Configuration out (m4lo) for non-startup tests.
-        if self._testMethodName != "test_i22_startup_configuration_published":
-            default_cfg = json.dumps({
-                "powerThresholdW": 2000,
-                "airconDurationMin": 240,
-                "lightsDurationMin": 180,
-            }).encode("utf-8")
-            self._http("POST", "/__sys/config", body=default_cfg, headers={"Content-Type": "application/json"})
-            time.sleep(0.06)
-
-        status, _ = self._http("POST", "/__sys/reset", body=b"{}", headers={"Content-Type": "application/json"})
-        self.assertEqual(status, 200)
+        raise TimeoutError("SQLite table or startup configuration did not initialize")
 
     def _events(self) -> dict[str, Any]:
         status, body = self._http("GET", "/__sys/events")
@@ -565,6 +551,65 @@ class SystemIntegrationTests(unittest.TestCase):
             time.sleep(0.02)
         self.fail("Timed out waiting for analysis formatter output")
         return {}
+
+    @staticmethod
+    def _load_simulator_api() -> tuple[Any, Any, Any, Any, str]:
+        """Import real simulator modules deterministically without relying on prior test order."""
+        sim_str = str(SIMULATOR_DIR)
+        if sim_str not in sys.path:
+            sys.path.insert(0, sim_str)
+        from appliances import MALAYSIA_TIME  # type: ignore[import-not-found]
+        from household import default_household  # type: ignore[import-not-found]
+        from sender import LIVE, NodeRedSender  # type: ignore[import-not-found]
+        from simulation import Simulation  # type: ignore[import-not-found]
+
+        return MALAYSIA_TIME, default_household, NodeRedSender, Simulation, LIVE
+
+
+class SystemIntegrationTests(SharedSystemTestCase):
+    """End-to-end integration tests (I01-I35) with the mock analysis API."""
+
+    mock_analysis: _LocalMockAnalysisServer
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._prepare_runtime()
+        cls.mock_analysis = _LocalMockAnalysisServer()
+        cls.mock_analysis.start()
+        cls.addClassCleanup(cls.mock_analysis.stop)
+        cls._start_runtime(f"http://127.0.0.1:{cls.mock_analysis.port}/analysis")
+
+    def setUp(self) -> None:
+        self.mock_analysis.start()
+        self.mock_analysis.reset()
+
+        # Clear SQLite readings table cleanly (preserving table & schema created by m4i1).
+        if self.db_path.is_file():
+            with contextlib.closing(sqlite3.connect(self.db_path)) as conn:
+                conn.execute("DELETE FROM readings")
+                conn.commit()
+
+        # Reset alert & polling runtime contexts via Admin API.
+        for ctx in (
+            "/context/node/household_alert_evaluate/householdAlertState",
+            "/context/node/duration_evaluate/prolongedUsageState",
+            "/context/flow/tab_analysis_polling/analysisPollState",
+        ):
+            status, _ = self._http("DELETE", ctx)
+            self.assertIn(status, (200, 204, 404))
+
+        # Restore default alertConfig via Configuration out (m4lo) for non-startup tests.
+        if self._testMethodName != "test_i22_startup_configuration_published":
+            default_cfg = json.dumps({
+                "powerThresholdW": 2000,
+                "airconDurationMin": 240,
+                "lightsDurationMin": 180,
+            }).encode("utf-8")
+            self._http("POST", "/__sys/config", body=default_cfg, headers={"Content-Type": "application/json"})
+            time.sleep(0.06)
+
+        status, _ = self._http("POST", "/__sys/reset", body=b"{}", headers={"Content-Type": "application/json"})
+        self.assertEqual(status, 200)
 
     # ------------------------------------------------------------------
     # Structural & Startup Integrity (I01 - I06, I34 - I35)
@@ -874,19 +919,6 @@ class SystemIntegrationTests(unittest.TestCase):
     # ------------------------------------------------------------------
     # Real Simulator Preload, Live Batch, Replay & Midnight (I28 - I31)
     # ------------------------------------------------------------------
-
-    @staticmethod
-    def _load_simulator_api() -> tuple[Any, Any, Any, Any, str]:
-        """Import real simulator modules deterministically without relying on prior test order."""
-        sim_str = str(SIMULATOR_DIR)
-        if sim_str not in sys.path:
-            sys.path.insert(0, sim_str)
-        from appliances import MALAYSIA_TIME  # type: ignore[import-not-found]
-        from household import default_household  # type: ignore[import-not-found]
-        from sender import LIVE, NodeRedSender  # type: ignore[import-not-found]
-        from simulation import Simulation  # type: ignore[import-not-found]
-
-        return MALAYSIA_TIME, default_household, NodeRedSender, Simulation, LIVE
 
     def _run_simulator_preload_and_first_live(self) -> tuple[Any, list[Any], str]:
         """Execute the real simulator classes directly against the isolated Node-RED endpoint."""

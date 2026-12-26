@@ -90,7 +90,7 @@ All three positive numeric values must be submitted together; invalid edits are 
 
 ## Automated Testing
 
-The Node-RED automated suite contains **307 tests** across **9 test modules** under `node-red/tests/`.
+The Node-RED automated suite contains **308 tests** across **10 test modules** under `node-red/tests/`.
 
 ### Prerequisites & Runtime Isolation
 
@@ -99,7 +99,7 @@ The Node-RED automated suite contains **307 tests** across **9 test modules** un
 - **Port `5000` availability:** `test_flask_integration.py` starts the real Flask analysis service on `http://127.0.0.1:5000`; stop any running local analysis server before executing it or the complete regression discovery.
 - **Isolated runtimes and temporary databases:** Node-RED tests run in isolated runtimes using temporary user directories. Integration tests that require SQLite use temporary databases to protect existing local data. Temporary resources are cleaned up after testing.
 
-### Node-RED Test Suite Breakdown (307 Tests)
+### Node-RED Test Suite Breakdown (308 Tests)
 
 | Test Module | Scope | Tests | Notes |
 | --- | --- | ---: | --- |
@@ -112,18 +112,26 @@ The Node-RED automated suite contains **307 tests** across **9 test modules** un
 | `node-red/tests/test_analysis_polling.py` | 10 s real-time polling, 5 s timeout, locking, validation, and recovery | 50 | All 7 standalone flows (`~40 s`, includes real 10 s / 5 s timing checks) |
 | `node-red/tests/test_system_integration.py` | Integrated `flows.json`, SQLite, simulator preload/replay, and dashboard | 35 | Shared runtime (`~20 s`, isolated temp `readings.db`) |
 | `node-red/tests/test_flask_integration.py` | Standalone `Analysis API Polling` against real Flask `analysis/app.py` | 1 | Real `127.0.0.1:5000` polling, outage, and recovery (`~2 min`) |
-| **Total** | **Complete Node-RED regression suite** | **307** | **Full discovery runs in ~4 minutes** |
+| `node-red/tests/test_shared_flask_integration.py` | Real simulator, shared flow, SQLite and real Flask | 1 | Temporary database, free local ports, scheduled polls, widget inputs and recovery |
+| **Total** | **Complete Node-RED regression suite** | **308** | **Includes the scheduled Phase 10B scenario** |
+
+The Phase 10B test is implemented. Its complete live execution and the
+full 308-test run remain pending; the offline verification and earlier
+regression results are recorded in [M3's handoff](../analysis/handoff.md#phase-10b---shared-system).
+The test captures the dashboard widget inputs and checks the dashboard's
+HTTP route. Final visual inspection remains part of the demo rehearsal.
 
 ### Test Commands
 
 Run all commands from the repository root using the project virtual environment:
 
 ```powershell
-# Complete Node-RED regression suite (307 tests, ~4 min; requires port 5000 free)
+# Complete Node-RED regression suite (308 tests; requires port 5000 free)
 .\.venv\Scripts\python.exe -B -m unittest discover -s node-red/tests -v
 
 # Targeted Node-RED integration suites
 .\.venv\Scripts\python.exe -B -m unittest discover -s node-red/tests -p test_system_integration.py -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s node-red/tests -p test_shared_flask_integration.py -v
 .\.venv\Scripts\python.exe -B -m unittest discover -s node-red/tests -p test_flask_integration.py -v
 .\.venv\Scripts\python.exe -B -m unittest discover -s node-red/tests -p test_analysis_polling.py -v
 

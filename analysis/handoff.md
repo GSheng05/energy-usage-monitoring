@@ -546,6 +546,49 @@ dashboard verification remains a Phase 10B task.
 - [ ] All members rehearse the integrated demo and record verification
   evidence before finalising the report and slides.
 
+#### Phase 10B implementation and measured results
+
+On the PR #22 baseline, the new real-Flask test shares the existing system
+runtime and observers; only the temporary flow is instrumented. It keeps
+the real 10-second analysis poller and 5-second timeout and uses the
+same SQLite path for Node-RED and Flask. The production interface is unchanged.
+
+The offline verification used the actual seed-0 simulator with a direct
+SQLite test sender and Flask's in-process test client. Results matched the
+direct Python pipeline and independent SQL totals:
+
+| Scenario (MYT) | Rows | Cost (RM) | Peak hour | Forecast (RM) |
+| --- | ---: | ---: | --- | ---: |
+| Friday 17:30 preload | 14,755 | 1.65 | 00:00 | 101.62 |
+| Friday first live batch | 14,760 | 1.65 | 00:00 | 101.62 |
+| Replay | 14,760 | 1.65 | 00:00 | 101.62 |
+| Friday 23:58 | 15,725 | 3.02 | 22:00 | 101.62 |
+| Saturday 00:00 | 15,730 | 0.01 | 00:00 | 101.97 |
+| Saturday 14:30 | 17,905 | 2.22 | 02:00 | 101.97 |
+
+The saving tip identified air conditioning in each of the above snapshots,
+including 64.9% at preload and 75.6% on Saturday afternoon. Sparse history
+returned a null forecast, an empty table returned zero cost and a null
+forecast, and seven complete zero-use days returned zero cost and forecast.
+An exclusive SQLite lock returned HTTP 503, an injected calculation
+exception returned HTTP 500, and the in-process Flask client succeeded
+after both faults were removed.
+
+The 132 analysis and 42 simulator regression tests passed. The 35 mock
+shared integration tests passed before the final, equivalent flow-builder
+refactor. The offline comparison verifies 130 nodes with valid links and
+wires in both manual and scheduled modes; discovery finds 308 Node-RED
+tests. The real scheduled test passed startup, then execution was interrupted
+by the local environment's external network restriction. The complete
+shared-runtime run, visual browser check and team rehearsal remain pending.
+The offline checks do not confirm live HTTP delivery or dashboard rendering.
+
+For the final joint run, keep the actual shared flow's manual
+`Sample analysis` injector unused or disabled, use an isolated database,
+and verify that all four widget values match the Flask response. Confirm
+availability, recovery and ongoing live alerts. Coordinate with M2 and M4
+if any shared-flow defect is found.
+
 ### Test commands
 
 Run from the repository root after completing section 10.
@@ -570,7 +613,13 @@ the standalone real-Flask test, free port 5000 and run:
 .\.venv\Scripts\python.exe -B -m unittest discover -s node-red/tests -p test_flask_integration.py -v
 ```
 
+When local-only runtime testing is available, the Phase 10B suite runs the
+real services together:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s node-red/tests -p test_shared_flask_integration.py -v
+```
+
 See the [Node-RED testing guide](../node-red/README.md) for the full
-307-test suite and requirements. These isolated checks do not replace
-joint verification of the real simulator, Flask service, dashboard and
-SQLite wiring.
+308-test suite and requirements. The full live run and visual verification
+remain open until successfully completed.

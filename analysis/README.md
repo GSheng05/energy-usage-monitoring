@@ -402,8 +402,36 @@ and recovery. The unexpected error, malformed response and slow response
 are injected only in the test's Flask instance.
 
 Keep the normal Python-only regression suite independent of Node-RED.
-Phase 10B can proceed using the integrated `node-red/flows.json`. The
-standalone test does not verify dashboard rendering or real simulator intake.
+The standalone test does not verify dashboard rendering or real simulator intake.
+
+## Session 5 - Shared runtime integration (Phase 10B)
+
+The [shared integration test](../node-red/tests/test_shared_flask_integration.py)
+uses M1's simulator, M2's integrated `node-red/flows.json`, a temporary SQLite
+database and the real Flask service. It reuses M2's existing system test
+harness with its production poll interval enabled. The harness disables the
+manual sample injector in the test copy, captures the four widget inputs,
+and observes real data, availability and diagnostic messages separately.
+No production flows, database or analysis API contract are changed.
+
+Once local-only runtime testing is available, run from the repository root
+with the existing project virtual environment and installed Node-RED packages:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s node-red/tests -p test_shared_flask_integration.py -v
+```
+
+The test starts both services on free local ports and covers historical
+preload, first live batch, replay, midnight rollover, weekend consumption,
+sparse/empty/zero data, HTTP failure scenarios, continued live monitoring
+and automatic recovery. It checks the dashboard route and widget inputs;
+a visual browser check is a separate demo task.
+
+The new scenario is implemented. The partial runtime run passed startup,
+but the full run was interrupted by an external network restriction.
+Independent offline checks passed for the real simulator data, SQLite and
+Flask test client. See [handoff.md](handoff.md#phase-10b---shared-system)
+for measured results and the outstanding live verification.
 
 ## Run tests
 
@@ -416,5 +444,5 @@ repository root after completing the Python setup.
 ```
 
 The Flask service and standalone polling integration are locally verified.
-Full-system verification with the shared dashboard remains pending. See
+The Phase 10B test is implemented, with final live verification pending. See
 [M3_IMPLEMENTATION_PLAN.md](M3_IMPLEMENTATION_PLAN.md).
