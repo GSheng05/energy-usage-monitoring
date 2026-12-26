@@ -12,6 +12,55 @@
         "label": "Test data"
     },
     {
+        "id": "tab_ingestion",
+        "type": "tab",
+        "label": "Data Ingestion",
+        "disabled": false,
+        "info": "HTTP ingestion and atomic input validation flow for POST /readings.\nEmits one clean validated batch message per accepted request via 'Validated readings out'."
+    },
+    {
+        "id": "tab_routing",
+        "type": "tab",
+        "label": "Data Routing",
+        "disabled": false,
+        "info": "Deterministic event-driven routing of validated reading batches.\nRoutes both live and historical batches to 'Storage out', and live batches only to 'Live processing out'."
+    },
+    {
+        "id": "tab_aggregation",
+        "type": "tab",
+        "label": "Household Power Aggregation",
+        "disabled": false,
+        "info": "Stateless household power aggregation.\nAggregates each complete five-appliance live batch once to prevent false intermediate household totals, emitting identical isolated snapshots to 'Live readings out' and 'Alert processing out'."
+    },
+    {
+        "id": "tab_household_alerts",
+        "type": "tab",
+        "label": "Household Power Alerts",
+        "disabled": false,
+        "info": "Stateful household power alert engine.\nEvaluates aggregated live household snapshots against a configurable threshold (default 2000 W) with 90% recovery hysteresis (default 1800 W), edge-triggered active/recovered notifications, and nanosecond-precision simulated-time replay protection."
+    },
+    {
+        "id": "tab_prolonged_usage",
+        "type": "tab",
+        "label": "Prolonged Usage Monitoring",
+        "disabled": false,
+        "info": "Stateful simulated-time prolonged appliance usage monitoring.\nIndependently tracks continuous ON duration for 'aircon' (default 240 simulated min) and 'lights' (default 180 simulated min) using aggregated live snapshots, emitting transition-only notifications via 'Prolonged alerts out'."
+    },
+    {
+        "id": "tab_configuration",
+        "type": "tab",
+        "label": "Alert Configuration",
+        "disabled": false,
+        "info": "Centralised runtime alert threshold configuration management.\nInitialises approved default alert thresholds in global context ('alertConfig') on startup without overwriting valid runtime settings on partial redeployments, validates complete configuration updates atomically against an explicit three-field allowlist, and emits clean acknowledgement events via 'Configuration status out'."
+    },
+    {
+        "id": "tab_analysis_polling",
+        "type": "tab",
+        "label": "Analysis API Polling",
+        "disabled": false,
+        "info": "Scheduled HTTP polling and availability reporting for the Flask analysis service.\nPolls GET http://127.0.0.1:5000/analysis every 10 real seconds with a 5-second request timeout, prevents overlapping requests via flow-scoped request locking, validates the four-field analysis response contract, isolates failures from live monitoring, and publishes results and availability independently via 'Analysis out' and 'Analysis status out'."
+    },
+    {
         "id": "m4ui",
         "type": "ui-base",
         "name": "Energy UI",
@@ -25,6 +74,41 @@
         "headerContent": "page",
         "navigationStyle": "default",
         "titleBarStyle": "default"
+    },
+    {
+        "id": "m4theme",
+        "type": "ui-theme",
+        "name": "Energy theme",
+        "colors": {
+            "surface": "#ffffff",
+            "primary": "#0094ce",
+            "bgPage": "#eeeeee",
+            "groupBg": "#ffffff",
+            "groupOutline": "#cccccc"
+        },
+        "sizes": {
+            "density": "default",
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "4px",
+            "widgetGap": "12px"
+        }
+    },
+    {
+        "id": "7f9c240bb121e2a6",
+        "type": "sqlitedb",
+        "db": "readings.db",
+        "mode": "RWC",
+        "ext": false
+    },
+    {
+        "id": "95ee906f1c6aa3d6",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "@flowfuse/node-red-dashboard": "1.41.0",
+            "node-red-node-sqlite": "3.0.0"
+        }
     },
     {
         "id": "m4page",
@@ -95,32 +179,6 @@
         "visible": true,
         "disabled": false,
         "groupType": "default"
-    },
-    {
-        "id": "m4theme",
-        "type": "ui-theme",
-        "name": "Energy theme",
-        "colors": {
-            "surface": "#ffffff",
-            "primary": "#0094ce",
-            "bgPage": "#eeeeee",
-            "groupBg": "#ffffff",
-            "groupOutline": "#cccccc"
-        },
-        "sizes": {
-            "density": "default",
-            "pagePadding": "12px",
-            "groupGap": "12px",
-            "groupBorderRadius": "4px",
-            "widgetGap": "12px"
-        }
-    },
-    {
-        "id": "7f9c240bb121e2a6",
-        "type": "sqlitedb",
-        "db": "readings.db",
-        "mode": "RWC",
-        "ext": false
     },
     {
         "id": "m4g5",
@@ -358,8 +416,8 @@
         "order": 2,
         "width": 6,
         "height": 1,
-        "name": "Cost (sample)",
-        "label": "Cost (sample)",
+        "name": "Cost ",
+        "label": "Cost ",
         "format": "{{msg.payload}}",
         "layout": "row-spread",
         "style": false,
@@ -368,7 +426,9 @@
         "color": "#717171",
         "wrapText": true,
         "className": "",
-        "x": 590,
+        "value": "payload",
+        "valueType": "msg",
+        "x": 560,
         "y": 760,
         "wires": []
     },
@@ -380,8 +440,8 @@
         "order": 3,
         "width": 6,
         "height": 1,
-        "name": "Peak hour (sample)",
-        "label": "Peak hour (sample)",
+        "name": "Peak hour ",
+        "label": "Peak hour ",
         "format": "{{msg.payload}}",
         "layout": "row-spread",
         "style": false,
@@ -390,7 +450,9 @@
         "color": "#717171",
         "wrapText": true,
         "className": "",
-        "x": 600,
+        "value": "payload",
+        "valueType": "msg",
+        "x": 580,
         "y": 800,
         "wires": []
     },
@@ -401,9 +463,9 @@
         "group": "m4g3",
         "order": 4,
         "width": 6,
-        "height": 1,
-        "name": "Tip (sample)",
-        "label": "Tip (sample)",
+        "height": "2",
+        "name": "Tip ",
+        "label": "Tip ",
         "format": "{{msg.payload}}",
         "layout": "row-spread",
         "style": false,
@@ -412,7 +474,9 @@
         "color": "#717171",
         "wrapText": true,
         "className": "",
-        "x": 590,
+        "value": "payload",
+        "valueType": "msg",
+        "x": 570,
         "y": 840,
         "wires": []
     },
@@ -1143,13 +1207,6 @@
         ]
     },
     {
-        "id": "tab_ingestion",
-        "type": "tab",
-        "label": "Data Ingestion",
-        "disabled": false,
-        "info": "HTTP ingestion and atomic input validation flow for POST /readings.\nEmits one clean validated batch message per accepted request via 'Validated readings out'."
-    },
-    {
         "id": "ingestion_http_in",
         "type": "http in",
         "z": "tab_ingestion",
@@ -1238,13 +1295,6 @@
         "x": 940,
         "y": 200,
         "wires": []
-    },
-    {
-        "id": "tab_routing",
-        "type": "tab",
-        "label": "Data Routing",
-        "disabled": false,
-        "info": "Deterministic event-driven routing of validated reading batches.\nRoutes both live and historical batches to 'Storage out', and live batches only to 'Live processing out'."
     },
     {
         "id": "routing_validated_in",
@@ -1363,13 +1413,6 @@
         "wires": []
     },
     {
-        "id": "tab_aggregation",
-        "type": "tab",
-        "label": "Household Power Aggregation",
-        "disabled": false,
-        "info": "Stateless household power aggregation.\nAggregates each complete five-appliance live batch once to prevent false intermediate household totals, emitting identical isolated snapshots to 'Live readings out' and 'Alert processing out'."
-    },
-    {
         "id": "aggregation_live_in",
         "type": "link in",
         "z": "tab_aggregation",
@@ -1454,13 +1497,6 @@
         "wires": []
     },
     {
-        "id": "tab_household_alerts",
-        "type": "tab",
-        "label": "Household Power Alerts",
-        "disabled": false,
-        "info": "Stateful household power alert engine.\nEvaluates aggregated live household snapshots against a configurable threshold (default 2000 W) with 90% recovery hysteresis (default 1800 W), edge-triggered active/recovered notifications, and nanosecond-precision simulated-time replay protection."
-    },
-    {
         "id": "household_alert_input",
         "type": "link in",
         "z": "tab_household_alerts",
@@ -1530,13 +1566,6 @@
         "wires": []
     },
     {
-        "id": "tab_prolonged_usage",
-        "type": "tab",
-        "label": "Prolonged Usage Monitoring",
-        "disabled": false,
-        "info": "Stateful simulated-time prolonged appliance usage monitoring.\nIndependently tracks continuous ON duration for 'aircon' (default 240 simulated min) and 'lights' (default 180 simulated min) using aggregated live snapshots, emitting transition-only notifications via 'Prolonged alerts out'."
-    },
-    {
         "id": "duration_input",
         "type": "link in",
         "z": "tab_prolonged_usage",
@@ -1604,13 +1633,6 @@
         "x": 770,
         "y": 200,
         "wires": []
-    },
-    {
-        "id": "tab_configuration",
-        "type": "tab",
-        "label": "Alert Configuration",
-        "disabled": false,
-        "info": "Centralised runtime alert threshold configuration management.\nInitialises approved default alert thresholds in global context ('alertConfig') on startup without overwriting valid runtime settings on partial redeployments, validates complete configuration updates atomically against an explicit three-field allowlist, and emits clean acknowledgement events via 'Configuration status out'."
     },
     {
         "id": "config_startup_inject",
@@ -1725,13 +1747,6 @@
         "x": 910,
         "y": 150,
         "wires": []
-    },
-    {
-        "id": "tab_analysis_polling",
-        "type": "tab",
-        "label": "Analysis API Polling",
-        "disabled": false,
-        "info": "Scheduled HTTP polling and availability reporting for the Flask analysis service.\nPolls GET http://127.0.0.1:5000/analysis every 10 real seconds with a 5-second request timeout, prevents overlapping requests via flow-scoped request locking, validates the four-field analysis response contract, isolates failures from live monitoring, and publishes results and availability independently via 'Analysis out' and 'Analysis status out'."
     },
     {
         "id": "analysis_poll_inject",
@@ -1910,14 +1925,5 @@
         "x": 1200,
         "y": 240,
         "wires": []
-    },
-    {
-        "id": "95ee906f1c6aa3d6",
-        "type": "global-config",
-        "env": [],
-        "modules": {
-            "@flowfuse/node-red-dashboard": "1.41.0",
-            "node-red-node-sqlite": "3.0.0"
-        }
     }
 ]
