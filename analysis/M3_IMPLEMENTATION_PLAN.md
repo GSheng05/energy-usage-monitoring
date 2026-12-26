@@ -1,6 +1,6 @@
 # M3 implementation plan
 
-Updated 26 December 2026 for [main at 35c0e62](https://github.com/GSheng05/energy-usage-monitoring/tree/35c0e624d8bcca5d7e05893a60f6386041bbe219).
+Updated 26 December 2026 for [main at 276385c](https://github.com/GSheng05/energy-usage-monitoring/tree/276385c37323ad14320a1f6a313a3082e0ee0b04).
 
 **Phases 9, 9B, 10A and 10A.1 are implemented and locally verified.** [PR #11](https://github.com/GSheng05/energy-usage-monitoring/pull/11) merged the pipeline and read-only SQLite loader.
 [PR #12](https://github.com/GSheng05/energy-usage-monitoring/pull/12) confirmed all seven M2 decisions and the [analysis API contract](M3_CONFIRMATIONS.md#3-analysis-api-contract).
@@ -11,7 +11,9 @@ the shared Node-RED integration and feature-based identifiers.
 restored the standalone Flask test's compatibility and consolidated the
 Node-RED test documentation. The Phase 10A.1 revision retains that fix
 and derives reciprocal receiver links from the shared test harness.
-Phase 10B is ready for full-system verification.
+PR #21 merged the Phase 10A.1 revision. PR #22 updated the dashboard
+labels and tip size without changing the analysis contract. Phase 10B's
+shared-runtime test is implemented; its complete live run remains pending.
 
 [PR #10](https://github.com/GSheng05/energy-usage-monitoring/pull/10) added weekend appliance schedules and recorded M3's
 answers in [M1's handoff](../simulator/M1_HANDOFF.md#weekends). The four reading
@@ -25,7 +27,7 @@ forecast. No separate weekend calculation is required.
 | 2 | 4–6 | Complete | Peak hour, one tip and 30-day forecast |
 | 3 | 7 | Complete | Pure calculation pipeline and four-field response tests |
 | 4 | 8A–8B | Complete | Read-only SQLite loader and database-to-result tests |
-| 5 | 9, 9B, 10A, 10A.1, 10B | 9, 9B, 10A and 10A.1 verified; 10B ready for verification | HTTP service, Python setup and end-to-end checks |
+| 5 | 9, 9B, 10A, 10A.1, 10B | 9, 9B, 10A and 10A.1 verified; 10B test implemented; live run pending | HTTP service, Python setup and end-to-end checks |
 | 6 | 11 | Document as work progresses | Handoff, report and demo |
 
 All paths below are relative to `analysis/` unless noted. Use Python 3.10+, standard-library
@@ -259,12 +261,34 @@ the renamed events. No production flows or analysis logic needed changing.
   forecast widget. Verify formatting and recovery during the joint checks.
 - [ ] **M3** compare all four dashboard fields with Flask and the direct pipeline for weekday, weekend and midnight runs. Check costs against SQLite totals, insufficient history, valid zero usage and recovery after stopping and restarting Flask.
 
-M2 reported 306 passing Node-RED tests and preload/live/replay row counts
-of 14,755/14,760/14,760 in PR #19. PR #20 documents the full 307-test
-Node-RED suite, including the real-Flask test. See the
-[Node-RED testing guide](../node-red/README.md) for the full regression
-commands. M3 still needs to verify the integrated runtime with the real
-simulator, database, Flask service and dashboard.
+#### Phase 10B implementation and verification status
+
+- [x] Implement the [shared real-Flask integration test](../node-red/tests/test_shared_flask_integration.py).
+- [x] Reuse the isolated shared-flow harness, disable the manual sample
+  injector in the temporary flow and retain the 10-second scheduler.
+- [x] Add checks for real simulator preload, first live batch, duplicate
+  replay, Friday-to-Saturday midnight rollover and Saturday afternoon.
+- [x] Compare direct calculations and the Flask response with independent
+  SQLite totals; check all four widget inputs and the separate availability
+  and diagnostic channels in the automated live test.
+- [x] Include empty/insufficient history, zero usage, HTTP 503/500, malformed
+  JSON, timeout, overlap suppression and service outage/recovery scenarios.
+- [x] Verify the final flow builder offline: both scheduling modes produce
+  the same 130-node flows as the preceding harness with valid references.
+- [ ] Complete the real Node-RED test and full regression discovery in an
+  approved local-only test environment. The runtime run was interrupted by
+  an external network restriction after its startup check.
+
+The earlier shared mock-API suite passed all 35 tests before the equivalent
+flow-builder refactor. The Phase 10B Python regression run passed 132 analysis
+and 42 simulator tests. An offline run using the real simulator with a local
+SQLite test sender and Flask's in-process test client confirmed the calculation,
+row counts, rollover, forecast, empty/sparse/zero cases and HTTP 503/500
+recovery. It did not exercise Node-RED's live HTTP intake or dashboard.
+The [handoff](handoff.md#phase-10b---shared-system) records the measurements.
+Full shared-runtime verification remains a prerequisite for marking Phase 10B
+complete. The Node-RED suite now discovers 308 tests, including the new test;
+the full suite has not been confirmed passing on this revision.
 
 ## Session 6 — Handoff
 
@@ -284,6 +308,18 @@ Run from the repository root after each phase.
 ```
 
 The second command runs the simulator suite, including weekend schedules.
+
+Phase 10B's dedicated test command (after local-only runtime verification is
+available) is:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s node-red/tests -p test_shared_flask_integration.py -v
+```
+
+It uses disposable flows, temporary SQLite data and free loopback ports.
+It requires the existing Node-RED packages and Flask, and runs the real
+10-second polling schedule. See the [Node-RED testing guide](../node-red/README.md)
+for the remaining regression commands.
 
 For Phase 10A.1, free port 5000, install the locked Node-RED dependencies
 if needed, and run the two polling suites from the repository root:
