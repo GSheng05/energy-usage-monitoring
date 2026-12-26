@@ -90,15 +90,46 @@ All three positive numeric values must be submitted together; invalid edits are 
 
 ## Automated Testing
 
-Run all test suites from the repository root:
+The Node-RED automated suite contains **307 tests** across **9 test modules** under `node-red/tests/`.
+
+### Prerequisites & Runtime Isolation
+
+- **Node-RED dependencies:** Install locked Node-RED packages once via `npm ci` inside `node-red/` (provides `node-red`, `@flowfuse/node-red-dashboard`, and `node-red-node-sqlite`).
+- **Python virtual environment:** Use the repository `.venv` with `analysis/requirements.txt` installed (`Flask>=3.0.3,<4`), which is required by `test_flask_integration.py` and the analysis test suite.
+- **Port `5000` availability:** `test_flask_integration.py` starts the real Flask analysis service on `http://127.0.0.1:5000`; stop any running local analysis server before executing it or the complete regression discovery.
+- **Isolated runtimes and temporary databases:** Node-RED tests run in isolated runtimes using temporary user directories. Integration tests that require SQLite use temporary databases to protect existing local data. Temporary resources are cleaned up after testing.
+
+### Node-RED Test Suite Breakdown (307 Tests)
+
+| Test Module | Scope | Tests | Notes |
+| --- | --- | ---: | --- |
+| `node-red/tests/test_ingestion.py` | `POST /readings` parsing, mode checks, and atomic validation | 46 | Standalone `Data Ingestion` flow |
+| `node-red/tests/test_routing.py` | Live and historical batch routing and branch isolation | 20 | Standalone `Data Ingestion` + `Data Routing` |
+| `node-red/tests/test_aggregation.py` | Stateless complete-batch household power totals (`totalWatts`) | 29 | Standalone flows through `Household Power Aggregation` |
+| `node-red/tests/test_household_alerts.py` | Threshold alerting (`2000 W`), `90%` hysteresis, and replay protection | 38 | Standalone flows through `Household Power Alerts` |
+| `node-red/tests/test_prolonged_usage.py` | Independent simulated-time `aircon` and `lights` duration alerts | 46 | Standalone flows through `Prolonged Usage Monitoring` |
+| `node-red/tests/test_configuration.py` | Runtime `alertConfig` startup, atomic validation, and alert integration | 42 | Standalone flows through `Alert Configuration` |
+| `node-red/tests/test_analysis_polling.py` | 10 s real-time polling, 5 s timeout, locking, validation, and recovery | 50 | All 7 standalone flows (`~40 s`, includes real 10 s / 5 s timing checks) |
+| `node-red/tests/test_system_integration.py` | Integrated `flows.json`, SQLite, simulator preload/replay, and dashboard | 35 | Shared runtime (`~20 s`, isolated temp `readings.db`) |
+| `node-red/tests/test_flask_integration.py` | Standalone `Analysis API Polling` against real Flask `analysis/app.py` | 1 | Real `127.0.0.1:5000` polling, outage, and recovery (`~2 min`) |
+| **Total** | **Complete Node-RED regression suite** | **307** | **Full discovery runs in ~4 minutes** |
+
+### Test Commands
+
+Run all commands from the repository root using the project virtual environment:
 
 ```powershell
-# Node-RED module and full system integration suite (306 tests)
-python -m unittest discover -s node-red/tests -v
+# Complete Node-RED regression suite (307 tests, ~4 min; requires port 5000 free)
+.\.venv\Scripts\python.exe -B -m unittest discover -s node-red/tests -v
 
-# Simulator suite (42 tests)
-python -B -m unittest discover -s simulator/tests -t simulator -v
+# Targeted Node-RED integration suites
+.\.venv\Scripts\python.exe -B -m unittest discover -s node-red/tests -p test_system_integration.py -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s node-red/tests -p test_flask_integration.py -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s node-red/tests -p test_analysis_polling.py -v
 
-# Analysis module and Flask API suite (132 tests)
+# Simulator suite (42 tests, ~7 s)
+.\.venv\Scripts\python.exe -B -m unittest discover -s simulator/tests -t simulator -v
+
+# Analysis module and Flask API suite (132 tests, ~11 s)
 .\.venv\Scripts\python.exe -B -m unittest discover -s analysis/tests -v
 ```

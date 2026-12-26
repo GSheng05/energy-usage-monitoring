@@ -1,4 +1,4 @@
-"""Verify M2's standalone polling tab against M3's real Flask service.
+"""Verify the standalone analysis polling tab against the real Flask analysis service.
 
 Run from the repository root with Node-RED dependencies installed:
     python -m unittest discover -s node-red/tests -p test_flask_integration.py -v
@@ -46,21 +46,21 @@ TEST_DAY = date(2026, 12, 25)
 
 
 def standalone_flows() -> list[dict[str, Any]]:
-    """Attach M2's existing test receivers and Debug nodes to a flow copy."""
+    """Attach the existing polling test receivers and Debug nodes to a flow copy."""
     nodes = json.loads(polling.ANALYSIS_POLLING_FLOW_PATH.read_text(encoding="utf-8"))
     by_id = {node["id"]: node for node in nodes}
-    analysis_out = by_id["m2_anl_analysis_out"]
-    status_out = by_id["m2_anl_status_out"]
-    analysis_out["links"].append("m2_anl_test_analysis_in")
-    status_out["links"].append("m2_anl_test_status_in")
+    analysis_out = by_id["analysis_out"]
+    status_out = by_id["analysis_status_out"]
+    analysis_out["links"].append("analysis_test_analysis_in")
+    status_out["links"].append("analysis_test_status_in")
     for node in nodes:
         for targets in node.get("wires", []):
-            if "m2_anl_diag_debug" in targets:
-                targets.append("m2_anl_test_diag_cap")
+            if "analysis_diag_debug" in targets:
+                targets.append("analysis_test_diag_cap")
     receivers = polling._build_polling_test_harness(
         analysis_out_id=analysis_out["id"],
         status_out_id=status_out["id"],
-        prepare_node_id="m2_anl_prepare",
+        prepare_node_id="analysis_prepare",
     )
     inputs = [node for node in receivers if node["type"] == "link in"]
     for node in inputs:
@@ -68,7 +68,7 @@ def standalone_flows() -> list[dict[str, Any]]:
         node["wires"][0].append(debug_id)
         receivers.append(
             {
-                **by_id["m2_anl_diag_debug"],
+                **by_id["analysis_diag_debug"],
                 "id": debug_id,
                 "z": node["z"],
                 "name": node["name"],
@@ -81,7 +81,7 @@ def standalone_flows() -> list[dict[str, Any]]:
 
 
 class StandalonePollingRuntime(polling._IsolatedNodeRedRuntime):
-    """Reuse M2's runtime with short readiness probes before polling starts."""
+    """Reuse the isolated Node-RED runtime with short readiness probes before polling starts."""
 
     def _wait_ready(self, timeout_s: float) -> None:
         # The HTTP listener can open before flows are ready. A long probe can
@@ -127,7 +127,7 @@ class FlaskPollingIntegrationTests(ReadingsDatabaseTestCase):
 
         @self.app.before_request
         def record_poll() -> None:
-            if request.path == "/analysis" and not request.headers.get("X-M3-Check"):
+            if request.path == "/analysis" and not request.headers.get("X-Analysis-Direct-Check"):
                 with self._request_lock:
                     self._request_times.append(monotonic())
                 self._first_poll.set()
@@ -181,7 +181,7 @@ class FlaskPollingIntegrationTests(ReadingsDatabaseTestCase):
     def _check_direct_get(self, expected: AnalysisResult) -> None:
         start = monotonic()
         with closing(HTTPConnection(HOST, FLASK_PORT, timeout=REQUEST_TIMEOUT)) as conn:
-            conn.request("GET", "/analysis", headers={"X-M3-Check": "1"})
+            conn.request("GET", "/analysis", headers={"X-Analysis-Direct-Check": "1"})
             response = conn.getresponse()
             self.assertEqual(response.status, 200)
             self.assertEqual(json.loads(response.read()), expected)
@@ -231,7 +231,7 @@ class FlaskPollingIntegrationTests(ReadingsDatabaseTestCase):
         self.database_path.rename(saved)
         try:
             with self.assertLogs(self.app.logger, level="WARNING"):
-                self._expect_failure("m2_analysis_http_error", statusCode=503)
+                self._expect_failure("analysis_http_error", statusCode=503)
             self.assertFalse(self.database_path.exists())
         finally:
             saved.rename(self.database_path)
@@ -240,13 +240,13 @@ class FlaskPollingIntegrationTests(ReadingsDatabaseTestCase):
             patch("analysis.app.analyze_readings", side_effect=RuntimeError("test")),
             self.assertLogs(self.app.logger, level="ERROR"),
         ):
-            self._expect_failure("m2_analysis_http_error", statusCode=500)
+            self._expect_failure("analysis_http_error", statusCode=500)
 
         def malformed_response() -> Response:
             return Response("invalid JSON", mimetype="application/json")
 
         with patch.dict(self.app.view_functions, get_analysis=malformed_response):
-            self._expect_failure("m2_analysis_invalid_response")
+            self._expect_failure("analysis_invalid_response")
 
     def _check_timeout_and_overlap(self) -> None:
         entered = Event()
@@ -271,7 +271,7 @@ class FlaskPollingIntegrationTests(ReadingsDatabaseTestCase):
                 started = self._poll_times()[-1]
                 status, body = self.runtime.http_request("POST", "/__test/trigger-poll")
                 self.assertEqual(status, 202, body)
-                self._expect_failure("m2_analysis_request_error", reason="timeout")
+                self._expect_failure("analysis_request_error", reason="timeout")
                 elapsed = monotonic() - started
                 self.assertGreaterEqual(elapsed, REQUEST_TIMEOUT - 0.8)
                 self.assertLessEqual(elapsed, REQUEST_TIMEOUT + 1.8)
@@ -293,7 +293,7 @@ class FlaskPollingIntegrationTests(ReadingsDatabaseTestCase):
 
         with self._running_flask():
             self.runtime = StandalonePollingRuntime(
-                standalone_flows(), prefix="m3-flask-polling-"
+                standalone_flows(), prefix="flask-polling-integration-"
             )
             self.addCleanup(self.runtime.stop)
             self._check_preload(readings)
@@ -306,6 +306,6 @@ class FlaskPollingIntegrationTests(ReadingsDatabaseTestCase):
             self._check_error_responses()
             self._check_timeout_and_overlap()
 
-        self._expect_failure("m2_analysis_request_error", reason="connection_refused")
+        self._expect_failure("analysis_request_error", reason="connection_refused")
         with self._running_flask():
             self._expect_success(recovery_result)
