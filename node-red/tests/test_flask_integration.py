@@ -51,8 +51,6 @@ def standalone_flows() -> list[dict[str, Any]]:
     by_id = {node["id"]: node for node in nodes}
     analysis_out = by_id["analysis_out"]
     status_out = by_id["analysis_status_out"]
-    analysis_out["links"].append("analysis_test_analysis_in")
-    status_out["links"].append("analysis_test_status_in")
     for node in nodes:
         for targets in node.get("wires", []):
             if "analysis_diag_debug" in targets:
@@ -64,6 +62,9 @@ def standalone_flows() -> list[dict[str, Any]]:
     )
     inputs = [node for node in receivers if node["type"] == "link in"]
     for node in inputs:
+        # Derive reciprocal links from the harness to avoid duplicating receiver IDs.
+        for source_id in node["links"]:
+            by_id[source_id]["links"].append(node["id"])
         debug_id = node["id"] + "_debug"
         node["wires"][0].append(debug_id)
         receivers.append(

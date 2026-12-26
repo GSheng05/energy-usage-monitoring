@@ -348,8 +348,10 @@ limited to two seconds to leave time for responding within M2's timeout.
 The overall response time also depends on database and machine workload.
 
 The Node-RED poller must forward successful results to `Analysis in` and
-handle availability separately using M2's confirmed flow contract. Shared
-flow and dashboard wiring remain part of Phase 10.
+handle availability separately using M2's confirmed flow contract. The
+shared flow and dashboard wiring landed in
+[PR #19](https://github.com/GSheng05/energy-usage-monitoring/pull/19).
+Phase 10B verifies the complete deployed system.
 
 ### Test the service
 
@@ -368,17 +370,23 @@ results, not guaranteed timings for every data volume or machine.
 
 The [Flask polling integration test](../node-red/tests/test_flask_integration.py)
 uses M2's exported analysis polling tab and existing runtime test harness.
+The Phase 10A.1 revision builds on
+[PR #20](https://github.com/GSheng05/energy-usage-monitoring/pull/20),
+retaining its feature-based node and diagnostic identifiers, direct-check
+header and runtime naming. Reciprocal result and status receiver links
+are derived from the shared test harness rather than repeated IDs.
 It starts a real Flask HTTP service on port 5000 with a temporary SQLite
 database made from M4's schema, and a temporary Node-RED runtime on a free
 local port. The test adds receivers and Debug nodes to the isolated flow
-copy; it does not edit the shared flow, staging export or live database.
+copy; it does not edit the shared flow, standalone export or live database.
 
 Complete the one-time Python setup, install the project's Node-RED
-dependencies (Node.js 22.9+), and stop any existing Flask service on port
+dependencies (Node.js 22.9+; see the [Node-RED testing guide](../node-red/README.md)),
+and stop any existing Flask service on port
 5000 with Ctrl+C in its terminal. From the repository root:
 
 ```powershell
-npm --prefix node-red install
+npm --prefix node-red ci
 .\.venv\Scripts\python.exe -B -m unittest discover -s node-red/tests -p test_flask_integration.py -v
 ```
 
@@ -394,7 +402,8 @@ and recovery. The unexpected error, malformed response and slow response
 are injected only in the test's Flask instance.
 
 Keep the normal Python-only regression suite independent of Node-RED.
-Phase 10B still requires M2 and M4 to wire the shared dashboard.
+Phase 10B can proceed using the integrated `node-red/flows.json`. The
+standalone test does not verify dashboard rendering or real simulator intake.
 
 ## Run tests
 
@@ -407,5 +416,5 @@ repository root after completing the Python setup.
 ```
 
 The Flask service and standalone polling integration are locally verified.
-Shared Node-RED dashboard integration remains pending. See
+Full-system verification with the shared dashboard remains pending. See
 [M3_IMPLEMENTATION_PLAN.md](M3_IMPLEMENTATION_PLAN.md).
