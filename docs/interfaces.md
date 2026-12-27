@@ -1,6 +1,8 @@
 # Interfaces
 
-Status: **proposed by M1 on 23 Dec 2026, waiting for M2, M3 and M4 to confirm.**
+Status: **agreed and in use.** Proposed by M1 on 23 Dec 2026, settled by 25 Dec and integrated in
+`node-red/flows.json` on 26 Dec. The replies are in [M3's](../analysis/M3_CONFIRMATIONS.md) and
+[M2's](../node-red/M2_CONFIRMATIONS.md) checklists.
 
 ## Reading: simulator to Node-RED
 
@@ -66,13 +68,36 @@ Live mode starts at 17:30 simulated time, so that a short demo shows the evening
 ## Storage
 
 One `readings` table with the four fields above, and no duplicate `appliance` + `timestamp`.
-M4 owns the final schema in `database/`.
+M4 owns the schema in [database/schema.sql](../database/schema.sql). The database is
+`node-red/readings.db`. Only Node-RED writes to it, and the analysis service only reads it.
 
-## Still to agree
+## Analysis: Node-RED to Python
 
-- [ ] M2, M3 and M4 confirm everything above
-- [ ] Electricity tariff (M3)
-- [ ] Billing period (M3, M4)
-- [ ] Analysis module: language, and how Node-RED calls it (M3, M2)
-- [ ] Format of the analysis results (M3, M4)
-- [ ] Alert rules (M2)
+Node-RED calls `GET http://127.0.0.1:5000/analysis` every 10 real seconds, with a 5-second timeout. The
+analysis service is functional Python with Flask. It replies `200` with these fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `cost` | number | Cost so far for the current simulated day, in RM |
+| `peakHour` | string | Hour with the most energy that day, such as `"22:00"`, or `"N/A"` |
+| `tip` | string | One saving tip |
+| `forecast` | number or null | Estimated cost of the next 30 days, in RM. Null if there are fewer than 7 complete past days |
+
+- The tariff is a flat RM0.50/kWh, a demo rate set in `analysis/config.py`.
+- Days and hours are in Malaysia time. The current day is the day of the latest reading.
+- `503` means the database is unavailable and `500` means an unexpected error. The dashboard then shows
+  "Unavailable", and Node-RED tries again at the next call.
+
+Full details are in the [M3 handoff](../analysis/handoff.md).
+
+## Alerts
+
+These use live readings and simulated time only. The limits can be changed on the dashboard.
+
+| Alert | Default limit |
+| --- | --- |
+| Household power | Above 2,000 W. Recovers at 1,800 W or below |
+| Aircon left on | 240 minutes without a break |
+| Lights left on | 180 minutes without a break |
+
+Full details are in the [Node-RED README](../node-red/README.md).

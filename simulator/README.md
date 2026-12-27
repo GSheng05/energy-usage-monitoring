@@ -7,15 +7,18 @@ Notes and questions for the other members are in [M1_HANDOFF.md](M1_HANDOFF.md).
 
 ## Run it
 
-1. Start Node-RED: run `npm start` in the `node-red/` folder. If the test flow with fake readings is
-   still enabled, disable it first, or its data will mix with this.
+1. Start Node-RED: run `npm start` in the `node-red/` folder. Leave the fake readings ("Every 2 s" in
+   the Test data tab) disabled, or their data will mix with this.
 2. In a second terminal, from the `simulator/` folder:
 
 ```
 python main.py
 ```
 
-This loads 30 full days of past data plus today up to 17:30, then carries on live from 17:30.
+To run the whole system, including the analysis service, follow the
+[Node-RED README](../node-red/README.md#startup-order--commands).
+
+`main.py` loads 30 full days of past data plus today up to 17:30, then carries on live from 17:30.
 One real second is one simulated minute, and readings are sent every 2 seconds. Press Ctrl+C to stop.
 
 It is fine to start Node-RED second, or to restart it. Readings are kept and sent when it is back, as
@@ -25,7 +28,8 @@ long as the simulator keeps running.
 
 The database ignores readings it already has. If you run the simulator again with the same start, the
 energy total will not change until live mode passes the last saved time. For a fresh demo, stop
-Node-RED, delete `node-red/readings.db`, then start Node-RED again.
+the simulator, the analysis service and Node-RED, delete `node-red/readings.db`, then start them again,
+Node-RED first.
 
 ### Options
 
